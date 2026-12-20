@@ -66,11 +66,10 @@
       <div class="mtop">
         <div class="poster-lg"><div class="art" style="background:${m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx)}"></div>${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}<span class="tape a"></span><span class="tape b"></span></div>
         <div class="minfo">
-          <div class="mtitle">${esc(m.title)}</div>
-          <div class="mmeta type">${esc(m.meta || '')}</div>
+          <div><div class="mtitle">${esc(m.title)}</div>
+          <div class="mmeta type">${esc(m.meta || '')}</div></div>
           ${credits(m)}
           ${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}
-          ${m.sister ? '<div class="sister">SISTER\'S<br>PICK</div>' : ''}
         </div>
       </div>
       ${m.summary ? `<p class="summary">${esc(m.summary)}</p>` : ''}
@@ -550,7 +549,7 @@
     const w = isWatched(m);
     return `<span class="no">${pad(m.no)}</span>
       <div class="thumb" style="background:${artOf(m)}"></div>
-      <div class="info"><div class="tt">${esc(m.title)}${m.sister ? '<span class="sis">SISTER\'S PICK</span>' : ''}</div>
+      <div class="info"><div class="tt">${esc(m.title)}</div>
         <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}</div></div>
       <button class="chk${w ? ' on' : ''}" data-toggle="${esc(m.id)}" title="${w ? 'Unmark' : 'Mark watched'}" aria-pressed="${w}" aria-label="Watched: ${esc(m.title)}">✓</button>`;
   };
