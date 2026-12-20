@@ -255,7 +255,16 @@
     l.style.setProperty('--zr', `${(N - i) * DEPTH}px`);    // right stack: cover on top
     l.style.setProperty('--zl', `${-(i + 1) * DEPTH}px`);   // left stack: last turned page on top
   });
-  function zFix() { els.forEach((l, i) => { if (!l.classList.contains('turning')) l.style.zIndex = i < cur ? i + 1 : N - i + 1; }); }
+  // Only the top page of each stack is drawn, plus pages next to one that's turning.
+  // Nothing sits under the cover, so if the browser is slow to paint it, no page can show through.
+  const hold = new Array(N).fill(0);
+  function vis() { els.forEach((l, i) => l.classList.toggle('hide', !(i === cur || i === cur - 1 || hold[i] > 0))); }
+  function holdAround(i, ms) {
+    const js = [i - 1, i, i + 1].filter((j) => j >= 0 && j < N);
+    js.forEach((j) => { hold[j] += 1; });
+    setTimeout(() => { js.forEach((j) => { hold[j] -= 1; }); vis(); }, ms);
+  }
+  function zFix() { els.forEach((l, i) => { if (!l.classList.contains('turning')) l.style.zIndex = i < cur ? i + 1 : N - i + 1; }); vis(); }
   function render() {
     book.classList.toggle('closed', cur === 0);
     book.classList.toggle('ended', cur === N);
@@ -278,6 +287,7 @@
     const instant = idx.slice(0, Math.max(0, idx.length - 2));   // long jumps: snap the middle pages
     const animated = idx.slice(instant.length);
     instant.forEach((i) => { els[i].style.transition = 'none'; els[i].classList.toggle('flipped', fwd); });
+    animated.forEach((i, k) => holdAround(i, k * 160 + 1200));
     cur = target; zFix();
     if (instant.length) { void book.offsetWidth; instant.forEach((i) => { els[i].style.transition = ''; }); }
     animated.forEach((i, k) => setTimeout(() => flip(els[i], fwd), k * 160));
