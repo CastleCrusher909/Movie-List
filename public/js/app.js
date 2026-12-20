@@ -105,9 +105,15 @@
   const entryOf = (id) => state.entries[id] || { date: null, note: '' };
   const titleOf = Object.fromEntries(ordered.map((m) => [m.id, m.title]));
 
+  // The right-hand diary page can be on screen in two places (the book, and the pop-forward view),
+  // so every copy of a movie's entry is updated together.
+  const hostsOf = (id) => document.querySelectorAll(`.entry[data-id="${CSS.escape(id)}"]`);
   function renderEntry(id) {
-    const host = book.querySelector(`.entry[data-id="${CSS.escape(id)}"]`);
-    if (!host) return;
+    hostsOf(id).forEach((host) => fillEntry(host, id));
+    const li = book.querySelector(`li[data-movie="${CSS.escape(id)}"]`);
+    if (li) li.classList.toggle('done', Boolean(entryOf(id).date));
+  }
+  function fillEntry(host, id) {
     const e = entryOf(id);
     host.innerHTML = `<div class="margin-rule"></div>
       <div class="log${e.date ? '' : ' empty'}">
@@ -120,14 +126,11 @@
       <div class="admin-bar">${e.date ? '<button class="unmark">Unmark</button>' : '<button class="mark fill">✓ Watched today</button>'}<span class="status"></span></div>`;
     host.querySelector('.date-in').value = e.date || '';
     host.querySelector('textarea.note').value = e.note || '';
-    const li = book.querySelector(`li[data-movie="${CSS.escape(id)}"]`);
-    if (li) li.classList.toggle('done', Boolean(e.date));
   }
   const renderAll = () => ordered.forEach((m) => renderEntry(m.id));
 
   const setStatus = (id, text, err = false) => {
-    const s = book.querySelector(`.entry[data-id="${CSS.escape(id)}"] .status`);
-    if (s) { s.textContent = text; s.classList.toggle('err', err); }
+    hostsOf(id).forEach((h) => { const s = h.querySelector('.status'); if (s) { s.textContent = text; s.classList.toggle('err', err); } });
   };
 
   async function api(path, opts = {}) {
@@ -166,28 +169,38 @@
 
   const noteTimers = {};
   const currentNote = (id) => {
-    const t = book.querySelector(`.entry[data-id="${CSS.escape(id)}"] textarea.note`);
+    const t = document.querySelector(`.entry[data-id="${CSS.escape(id)}"] textarea.note`);
     return t ? t.value : entryOf(id).note;
   };
-  book.addEventListener('change', (e) => {
+  // editing works the same in the book and in the pop-forward view
+  const entryRoots = [book, document.getElementById('peekSpread')];
+  entryRoots.forEach((root) => root.addEventListener('change', (e) => {
     const input = e.target.closest('.date-in');
     if (!input) return;
     const id = input.closest('.entry').dataset.id;
     save(id, { date: input.value || null, note: currentNote(id) });
-  });
-  book.addEventListener('input', (e) => {
+  }));
+  entryRoots.forEach((root) => root.addEventListener('input', (e) => {
     const t = e.target.closest('textarea.note');
     if (!t) return;
     const id = t.closest('.entry').dataset.id;
+    hostsOf(id).forEach((h) => { const o = h.querySelector('textarea.note'); if (o && o !== t) o.value = t.value; });
     setStatus(id, 'Typing…');
     clearTimeout(noteTimers[id]);
     noteTimers[id] = setTimeout(() => save(id, { note: t.value }, { rerender: false }), 900);
-  });
-  book.addEventListener('focusout', (e) => {
+  }));
+  entryRoots.forEach((root) => root.addEventListener('focusout', (e) => {
     const t = e.target.closest('textarea.note');
     if (!t) return;
     const id = t.closest('.entry').dataset.id;
     if (t.value !== entryOf(id).note) { clearTimeout(noteTimers[id]); save(id, { note: t.value }, { rerender: false }); }
+  }));
+  // date picker + watched buttons inside the pop-forward view (the book handles its own clicks)
+  document.getElementById('peekSpread').addEventListener('click', (e) => {
+    const dp = e.target.closest('.date-pick');
+    if (dp) { const input = dp.parentElement.querySelector('.date-in'); try { input.showPicker(); } catch { input.focus(); input.click(); } return; }
+    const mk = e.target.closest('.mark, .unmark');
+    if (mk) { const id = mk.closest('.entry').dataset.id; save(id, { date: mk.classList.contains('mark') ? todayISO() : null, note: currentNote(id) }); }
   });
 
   /* ---------- recent activity ---------- */
@@ -310,6 +323,14 @@
 
   addEventListener('keydown', (e) => {
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
+    if (peekOpen()) {
+      if (e.key === 'Escape') closePeek();
+      else if (!(e.target.closest && e.target.closest('input, textarea'))) {
+        if (e.key === 'ArrowRight') stepPeek(1);
+        if (e.key === 'ArrowLeft') stepPeek(-1);
+      }
+      return;
+    }
     if (browsing()) return;
     if (e.target.closest && e.target.closest('input, textarea')) return;
     if (e.key === 'ArrowRight') next();
@@ -615,14 +636,113 @@
       save(id, { date: entryOf(id).date ? null : todayISO(), note: entryOf(id).note });
       return;
     }
-    const o = e.target.closest('[data-open]'); if (o) openInBook(o.dataset.open);
+    const o = e.target.closest('[data-open]'); if (o) openPeek(o.dataset.open, o.querySelector('.thumb') || o);
   }));
   listPane.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    const o = e.target.closest('.lrow[data-open]'); if (o && e.target === o) openInBook(o.dataset.open);
+    const o = e.target.closest('.lrow[data-open]'); if (o && e.target === o) openPeek(o.dataset.open, o.querySelector('.thumb'));
   });
 
   addEventListener('resize', () => { if (colsNow() !== renderedCols) renderWall({ animate: false }); });
+
+  /* ---------- pop-forward: a movie's two diary pages over the blurred List/Wall ---------- */
+  const peek = document.getElementById('peek');
+  const peekSpread = document.getElementById('peekSpread');
+  const peekPrev = document.getElementById('peekPrev'), peekNext = document.getElementById('peekNext');
+  let peekId = null;
+  const peekOpen = () => !peek.hidden;
+  const POP = 'cubic-bezier(.2,.85,.25,1)';
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate;
+
+  function peekSize() {
+    const stacked = innerWidth < 760;
+    let pageW;
+    if (stacked) pageW = Math.min(innerWidth - 88, 440);
+    else pageW = Math.min(innerHeight * 0.78, (Math.min(innerWidth - 200, 1200) / 2) / 0.71) * 0.71;
+    peekSpread.classList.toggle('stacked', stacked);
+    peekSpread.style.setProperty('--pw', `${pageW}px`);
+    peekSpread.style.fontSize = `${pageW / 23}px`;
+  }
+  const peekSeq = () => (currentView === 'list' ? ordered.filter(matches) : ordered);
+  const sourceFor = (id) => {
+    const el = panes[currentView].querySelector(`[data-open="${CSS.escape(id)}"]`);
+    return el ? (el.querySelector('.thumb') || el) : null;
+  };
+  function fillPeek(id) {
+    const m = byId[id], p = pageOfMovie[id];
+    peekSpread.innerHTML = `<div class="ppage">${movieLeft(m)(p)}</div><div class="ppage">${movieRight(m)(p + 1)}</div>`;
+    peekId = id;
+    renderEntry(id);
+    const s = peekSeq(), i = s.findIndex((x) => x.id === id);
+    peekPrev.disabled = i <= 0;
+    peekNext.disabled = i < 0 || i >= s.length - 1;
+  }
+  // transform that makes the spread sit exactly on top of the clicked poster
+  function fromRect(src) {
+    const a = src.getBoundingClientRect(), b = peekSpread.getBoundingClientRect();
+    const k = Math.min(a.width / b.width, a.height / b.height);
+    return `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px, ${a.top + a.height / 2 - (b.top + b.height / 2)}px) scale(${k})`;
+  }
+  function openPeek(id, src) {
+    peek.hidden = false;
+    peek.scrollTop = 0;
+    peekSize();
+    fillPeek(id);
+    panes[currentView].inert = true;
+    void peek.offsetWidth;
+    peek.classList.add('open');
+    if (!reduced() && src) {
+      peekSpread.animate([{ transform: fromRect(src), opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: POP });
+    }
+    document.getElementById('peekClose').focus({ preventScroll: true });
+  }
+  let closing = false;
+  async function closePeek() {
+    if (!peekOpen() || closing) return;
+    closing = true;
+    const id = peekId, src = sourceFor(id);
+    const r = src && src.getBoundingClientRect();
+    const srcVisible = r && r.bottom > 0 && r.top < innerHeight;
+    peek.classList.remove('open');
+    if (!reduced()) {
+      const anim = peekSpread.animate(
+        srcVisible ? [{ transform: 'none', opacity: 1 }, { transform: fromRect(src), opacity: 0 }]
+                   : [{ transform: 'none', opacity: 1 }, { transform: 'scale(.92)', opacity: 0 }],
+        { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      await anim.finished.catch(() => {});
+      anim.cancel();
+    }
+    peek.hidden = true;
+    peekSpread.innerHTML = '';
+    peekId = null;
+    panes[currentView].inert = false;
+    renderEntry(id);                 // keep the book's copy of the page in sync
+    closing = false;
+  }
+  async function stepPeek(d) {
+    const s = peekSeq(), i = s.findIndex((x) => x.id === peekId), next = s[i + d];
+    if (!next) return;
+    if (!reduced()) {
+      await peekSpread.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-d * 60}px)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished;
+    }
+    fillPeek(next.id);
+    peekSpread.getAnimations().forEach((a) => a.cancel());
+    if (!reduced()) peekSpread.animate([{ transform: `translateX(${d * 60}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: POP });
+    const el = panes[currentView].querySelector(`[data-open="${CSS.escape(next.id)}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+  peekPrev.onclick = () => stepPeek(-1);
+  peekNext.onclick = () => stepPeek(1);
+  document.getElementById('peekClose').onclick = closePeek;
+  document.getElementById('peekBook').onclick = () => {
+    const id = peekId;
+    peek.classList.remove('open'); peek.hidden = true; peekSpread.innerHTML = ''; peekId = null;
+    panes[currentView].inert = false;
+    renderEntry(id);
+    openInBook(id);
+  };
+  peek.addEventListener('click', (e) => { if (e.target === peek || e.target.classList.contains('peek-stage')) closePeek(); });
+  addEventListener('resize', () => { if (peekOpen()) peekSize(); });
 
   renderBrowse();
   setView(location.hash.slice(1) || 'book', { push: false, animate: false });

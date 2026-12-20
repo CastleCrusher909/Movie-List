@@ -63,6 +63,19 @@
   </section>
 </div>
 
+<!-- pop-forward view: a movie's two diary pages over the blurred List/Wall -->
+<div class="peek" id="peek" hidden role="dialog" aria-modal="true" aria-label="Movie pages">
+  <div class="peek-stage">
+    <button class="peek-nav prev" id="peekPrev" aria-label="Previous movie">‹</button>
+    <div class="peek-spread" id="peekSpread"></div>
+    <button class="peek-nav next" id="peekNext" aria-label="Next movie">›</button>
+  </div>
+  <div class="peek-bar">
+    <button id="peekBook">OPEN IN THE BOOK</button>
+    <button id="peekClose" class="primary">CLOSE</button>
+  </div>
+</div>
+
 <div class="modal" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="actTitle">
   <div class="card act">
     <h2 id="actTitle">Recent activity</h2>
