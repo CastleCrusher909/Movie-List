@@ -208,7 +208,10 @@
     if (s < 86400) return `${Math.floor(s / 3600)} hr ago`;
     return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   };
+  const isSug = (a) => a.kind === 'suggested' || a.kind === 'unsuggested';
   function describe(a) {
+    if (a.kind === 'suggested') return `Suggested <b>${esc(a.newNote)}</b>`;
+    if (a.kind === 'unsuggested') return `Removed the suggestion <b>${esc(a.prevNote)}</b>`;
     const t = `<b>${esc(titleOf[a.movieId] || a.movieId)}</b>`;
     const undo = a.undoOf ? ' (undo)' : '';
     if (a.kind === 'watched') return `Marked ${t} watched — ${esc(fmtDate(a.newDate))}${undo}`;
@@ -221,9 +224,9 @@
   function renderActivity() {
     if (!state.activity.length) { list.innerHTML = '<li class="empty-act">No changes yet.</li>'; return; }
     const latest = {};
-    state.activity.forEach((a) => { if (!(a.movieId in latest)) latest[a.movieId] = a.id; });
+    state.activity.forEach((a) => { if (!isSug(a) && !(a.movieId in latest)) latest[a.movieId] = a.id; });
     list.innerHTML = state.activity.map((a) => `<li>
-        <div class="what"><a href="#" data-go="${esc(a.movieId)}">${describe(a)}</a></div>
+        <div class="what">${isSug(a) ? describe(a) : `<a href="#" data-go="${esc(a.movieId)}">${describe(a)}</a>`}</div>
         <div class="meta"><span>${esc(ago(a.at))}</span><span>${esc(a.who || 'unknown device')}</span>
           ${latest[a.movieId] === a.id ? `<button class="undo" data-undo="${a.id}">Undo</button>` : ''}</div>
       </li>`).join('');
@@ -249,6 +252,60 @@
       const ok = await save(a.movieId, { date: a.prevDate, note: a.prevNote }, { undoOf: a.id });
       if (ok) await loadActivity(); else { u.disabled = false; u.textContent = 'Undo'; }
     }
+  });
+
+  /* ---------- suggestions: anyone adds a movie title; James picks which go in the diary ---------- */
+  const sugModal = document.getElementById('suggestModal');
+  const sugList = document.getElementById('sugList');
+  const sugInput = document.getElementById('sugInput');
+  const sugMsg = document.getElementById('sugMsg');
+  let suggestions = null;
+  function renderSuggestions() {
+    if (!suggestions) { sugList.innerHTML = '<li class="empty-act">Loading…</li>'; return; }
+    if (!suggestions.length) { sugList.innerHTML = '<li class="empty-act">No suggestions yet. Be the first!</li>'; return; }
+    sugList.innerHTML = suggestions.map((s) => `<li>
+        <div class="sug-row"><span class="sug-t">${esc(s.title)}</span>
+          <span class="sug-when">${esc(ago(s.at))}</span>
+          <button class="sug-x" data-remove="${s.id}" aria-label="Remove ${esc(s.title)}" title="Remove">✕</button></div>
+      </li>`).join('');
+  }
+  async function loadSuggestions() {
+    const r = await api('/api/suggestions');
+    if (r.ok) suggestions = r.data.suggestions || [];
+    else if (!suggestions) suggestions = [];
+    renderSuggestions();
+  }
+  const say = (t, err = false) => { sugMsg.textContent = t; sugMsg.classList.toggle('err', err); };
+  const openSuggest = () => { say(''); sugModal.classList.add('open'); renderSuggestions(); loadSuggestions(); setTimeout(() => sugInput.focus(), 50); };
+  const closeSuggest = () => sugModal.classList.remove('open');
+  document.getElementById('suggestBtn').onclick = openSuggest;
+  document.getElementById('sugClose').onclick = closeSuggest;
+  document.getElementById('sugForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = sugInput.value.replace(/\s+/g, ' ').trim();
+    if (!title) { say('Type a movie title first.', true); return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const r = await api('/api/suggestions', { method: 'POST', body: JSON.stringify({ title }) });
+    btn.disabled = false;
+    if (!r.ok) { say(r.data.error || 'Couldn’t add that. Try again.', true); return; }
+    sugInput.value = '';
+    say(`Added “${title}”. Thanks!`);
+    suggestions = [r.data.suggestion, ...(suggestions || [])];
+    renderSuggestions();
+    activityStale = true;
+  });
+  sugModal.addEventListener('click', async (e) => {
+    if (e.target === sugModal) { closeSuggest(); return; }
+    const x = e.target.closest('[data-remove]');
+    if (!x) return;
+    const s = suggestions.find((v) => v.id === Number(x.dataset.remove));
+    if (!s || !confirm(`Remove “${s.title}” from the suggestions?`)) return;
+    x.disabled = true;
+    const r = await api(`/api/suggestions/${s.id}`, { method: 'DELETE' });
+    if (!r.ok) { x.disabled = false; say(r.data.error || 'Couldn’t remove that. Try again.', true); return; }
+    suggestions = suggestions.filter((v) => v.id !== s.id);
+    say(''); renderSuggestions();
+    activityStale = true;
   });
 
   /* ---------- navigation ---------- */
@@ -326,6 +383,7 @@
 
   addEventListener('keydown', (e) => {
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
+    if (sugModal.classList.contains('open')) { if (e.key === 'Escape') closeSuggest(); return; }
     if (peekOpen()) {
       if (e.key === 'Escape') closePeek();
       else if (!(e.target.closest && e.target.closest('input, textarea'))) {

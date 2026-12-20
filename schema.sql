@@ -22,3 +22,11 @@ CREATE TABLE IF NOT EXISTS activity (
 
 -- Left over from the old login version.
 DROP TABLE IF EXISTS login_attempts;
+
+-- Movies the family suggests adding. Just a title; James adds the good ones to movies.js.
+CREATE TABLE IF NOT EXISTS suggestions (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  who   TEXT NOT NULL DEFAULT '',   -- device · browser · rough location
+  at    TEXT NOT NULL               -- ISO time
+);

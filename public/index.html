@@ -18,6 +18,7 @@
   <button data-view="list">LIST</button><button data-view="book" class="on">BOOK</button><button data-view="wall">WALL</button>
 </nav>
 <div class="auth">
+  <button id="suggestBtn" aria-label="Suggest a movie"><span class="long">SUGGEST</span><span class="short" aria-hidden="true">+</span></button>
   <button id="activityBtn"><span class="long">RECENT </span>ACTIVITY</button>
 </div>
 
@@ -75,6 +76,20 @@
   <div class="peek-bar">
     <button id="peekBook">OPEN IN THE BOOK</button>
     <button id="peekClose" class="primary">CLOSE</button>
+  </div>
+</div>
+
+<div class="modal" id="suggestModal" role="dialog" aria-modal="true" aria-labelledby="sugTitle">
+  <div class="card act sug">
+    <h2 id="sugTitle">Suggest a movie</h2>
+    <p>Think we should watch something? Add it here and it might make the list.</p>
+    <form id="sugForm" class="sug-form" autocomplete="off">
+      <input id="sugInput" type="text" maxlength="120" placeholder="Movie title" aria-label="Movie title">
+      <button type="submit" class="primary">Add</button>
+    </form>
+    <div class="sug-msg" id="sugMsg" role="status"></div>
+    <ul class="act-list sug-list" id="sugList"></ul>
+    <div class="actions"><button type="button" id="sugClose">Close</button></div>
   </div>
 </div>
 
