@@ -34,19 +34,19 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Phone layout:** on screens narrower than 760px, or tall and narrow, the book shows one page at a time. Tap the right half to go forward and the left half to go back, or swipe.
 - **Movie data** is in `public/js/movies.js`, still a placeholder. Each movie needs a permanent `id`.
 
-## Other views (Wall and List)
-- **Switcher:** a pill in the top-left with **BOOK · WALL · LIST**. The address follows the view (`/`, `/#wall`, `/#list`), so a view can be bookmarked or sent as a link.
-- **Shared header:** title, a progress bar ("X watched · Y to go"), theme chips, an All / To watch / Watched toggle, search, and **✦ Pick tonight's movie**. Filters apply to both views.
-- **Wall:** a poster mosaic in 2–5 columns, depending on screen width.
-  - Columns are staggered and drift at different speeds as you scroll, inspired by the masonry site James liked.
-  - Posters fade up into view, and hovering lifts a poster and zooms its art.
-  - Watched posters get a red WATCHED stamp with the date. Sister's picks get a blue badge.
-  - Clicking a poster opens that movie in the book.
-- **List:** one bar per movie, grouped by theme with "x / 10 watched".
-  - Each bar shows the number, a small poster, the title and theme, a sister's pick badge, and the date watched in handwriting.
-  - A round ✓ button marks the movie watched today, or unmarks it. It's logged in Recent activity like any edit.
-  - Clicking a bar opens the movie in the book.
-- **Pick tonight's movie:** shuffles through unwatched movies (respecting the current filters), slows down, and lands with a gold glow. Then: **Spin again** or **Open in the diary**.
+## Other views: List ← Book → Wall
+- **Order:** the List sits to the left of the book and the Wall to the right. The book is the main page.
+  - The top-left switcher reads **LIST · BOOK · WALL**.
+  - Faint ‹ › arrows on the screen edges go to the neighboring view, and their label shows on hover. On phones the arrows sit in the bottom corners.
+  - Views slide in sideways. The address follows the view (`/`, `/#list`, `/#wall`).
+- **Wall:** just the posters. No title, filters or buttons besides the switcher, Recent activity and a small **− | +** zoom pill.
+  - Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on that device. Trackpad pinch and ctrl+scroll work, and so does two-finger pinch on phones.
+  - Columns are staggered and drift at different speeds as you scroll.
+  - Watched posters are grayed out, and hovering shows "Watched <date>". Clicking a poster opens it in the book.
+- **List ("The List," not italic):** a progress bar, an All / To watch / Watched toggle, and search. There's no theme filter.
+  - Movies are grouped by theme. Watched rows are grayed out, with a gray thumbnail.
+  - The ✓ circle marks a movie watched today, or unmarks it. Clicking a row opens it in the book.
+- **Removed (James, 2026-12-20):** the theme filter chips and Pick tonight's movie.
 
 ## Still planned
 - Real movies and themes, plus TMDB posters, meta and trailers (James will supply the list).
@@ -78,3 +78,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Built the real site: one admin login, watched dates and notes saved in D1, public read-only view, editing controls, and the one-page phone layout. Tested locally: API auth, validation and rate limiting; login in the browser; marking watched and notes persisting after logout and reload; phone navigation. Removed the mockups.
 - 2026-12-20: Removed accounts and login, so anyone with the link can edit. Added a Recent activity panel: device, rough location, time, and Undo for every change. The date is now picked by clicking the handwritten date. Tested in the API and the browser, desktop and phone. Made Movie-List its own git repo on GitHub.
 - 2026-12-20: Added the Wall (drifting poster mosaic) and List (one bar per movie) views, with a view switcher, filters, search, a progress bar and Pick tonight's movie. Tested on desktop and phone.
+- 2026-12-20: Reworked the views. The order is now List ← Book → Wall, with edge arrows and slide transitions. The Wall is posters only, with zoom. Watched movies are grayed out in both views. Removed the theme chips and the picker, and the titles are no longer italic.
