@@ -250,6 +250,11 @@
   let view = 'R';       // phone: which page of the spread is showing
   const single = () => document.body.classList.contains('single');
 
+  const DEPTH = 0.3;   // px between stacked leaves
+  els.forEach((l, i) => {
+    l.style.setProperty('--zr', `${(N - i) * DEPTH}px`);    // right stack: cover on top
+    l.style.setProperty('--zl', `${-(i + 1) * DEPTH}px`);   // left stack: last turned page on top
+  });
   function zFix() { els.forEach((l, i) => { if (!l.classList.contains('turning')) l.style.zIndex = i < cur ? i + 1 : N - i + 1; }); }
   function render() {
     book.classList.toggle('closed', cur === 0);

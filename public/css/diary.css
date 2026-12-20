@@ -21,8 +21,10 @@
   .book.ended .shadow{right:52%}
 
   .leaf{position:absolute;top:0;left:50%;width:50%;height:100%;transform-origin:left center;transform-style:preserve-3d;
-        transition:transform 1.1s cubic-bezier(.6,.05,.25,1)}
-  .leaf.flipped{transform:rotateY(-180deg)}
+        transition:transform 1.1s cubic-bezier(.6,.05,.25,1);transform:rotateY(0deg) translateZ(var(--zr,0px))}
+  /* every leaf gets its own tiny depth so the browser never has to guess which page is on top
+     (equal depth made pages underneath flash through the cover during redraws) */
+  .leaf.flipped{transform:rotateY(-180deg) translateZ(var(--zl,0px))}
   .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
   .face.back{transform:rotateY(180deg)}
   .shade{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .55s}
