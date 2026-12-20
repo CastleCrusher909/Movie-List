@@ -22,37 +22,45 @@
 <button class="edge left" id="edgeL"><span class="chev">‹</span><span class="lbl" id="edgeLl">LIST</span></button>
 <button class="edge right" id="edgeR"><span class="lbl" id="edgeRl">WALL</span><span class="chev">›</span></button>
 
-<section class="browse" id="browse" hidden>
-  <header class="bhead" id="listHead">
-    <div class="kicker">THE FAMILY MOVIE DIARY</div>
-    <h1>The List</h1>
-    <div class="progress"><div class="pbar"><span id="pBar"></span></div><div class="ptext" id="pText"></div></div>
-    <div class="controls">
-      <div class="seg" id="statusSeg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
-      <input type="search" id="q" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
-    </div>
-  </header>
-  <div id="wall" class="wall"></div>
-  <div id="list" class="list"></div>
-  <p class="none" id="none" hidden>No movies match.</p>
-</section>
-
 <div class="zoom" id="zoom" hidden>
   <button id="zOut" aria-label="Smaller posters, more per row">−</button><span class="zsep"></span><button id="zIn" aria-label="Bigger posters, fewer per row">+</button>
 </div>
 
-<div class="scene" id="scene">
-  <div class="book closed" id="book">
-    <div class="shadow"></div>
-    <div class="ribbon"></div>
-  </div>
-</div>
+<!-- List | Book | Wall sit side by side; the track slides between them -->
+<div class="track" id="track">
+  <section class="pane list-pane" id="listPane" aria-label="The List">
+    <header class="bhead">
+      <div class="kicker">THE FAMILY MOVIE DIARY</div>
+      <h1>The List</h1>
+      <div class="progress"><div class="pbar"><span id="pBar"></span></div><div class="ptext" id="pText"></div></div>
+      <div class="controls">
+        <div class="seg" id="statusSeg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
+        <div class="selwrap"><select id="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
+        <input type="search" id="q" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+      </div>
+    </header>
+    <div id="list" class="list"></div>
+    <p class="none" id="none" hidden>No movies match.</p>
+  </section>
 
-<div class="ui">
-  <button class="arrow" id="prev" aria-label="Previous page">‹</button>
-  <button id="toThemes">THEMES</button>
-  <button id="toContents">CONTENTS</button>
-  <button class="arrow" id="next" aria-label="Next page">›</button>
+  <section class="pane book-pane" id="bookPane" aria-label="The book">
+    <div class="scene" id="scene">
+      <div class="book closed" id="book">
+        <div class="shadow"></div>
+        <div class="ribbon"></div>
+      </div>
+    </div>
+    <div class="ui">
+      <button class="arrow" id="prev" aria-label="Previous page">‹</button>
+      <button id="toThemes">THEMES</button>
+      <button id="toContents">CONTENTS</button>
+      <button class="arrow" id="next" aria-label="Next page">›</button>
+    </div>
+  </section>
+
+  <section class="pane wall-pane" id="wallPane" aria-label="The poster wall">
+    <div id="wall" class="wall"></div>
+  </section>
 </div>
 
 <div class="modal" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="actTitle">

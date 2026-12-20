@@ -35,18 +35,18 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Movie data** is in `public/js/movies.js`, still a placeholder. Each movie needs a permanent `id`.
 
 ## Other views: List ← Book → Wall
-- **Order:** the List sits to the left of the book and the Wall to the right. The book is the main page.
-  - The top-left switcher reads **LIST · BOOK · WALL**.
-  - Faint ‹ › arrows on the screen edges go to the neighboring view, and their label shows on hover. On phones the arrows sit in the bottom corners.
-  - Views slide in sideways. The address follows the view (`/`, `/#list`, `/#wall`).
-- **Wall:** just the posters. No title, filters or buttons besides the switcher, Recent activity and a small **− | +** zoom pill.
-  - Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on that device. Trackpad pinch and ctrl+scroll work, and so does two-finger pinch on phones.
-  - Columns are staggered and drift at different speeds as you scroll.
-  - Watched posters are grayed out, and hovering shows "Watched <date>". Clicking a poster opens it in the book.
-- **List ("The List," not italic):** a progress bar, an All / To watch / Watched toggle, and search. There's no theme filter.
-  - Movies are grouped by theme. Watched rows are grayed out, with a gray thumbnail.
-  - The ✓ circle marks a movie watched today, or unmarks it. Clicking a row opens it in the book.
-- **Removed (James, 2026-12-20):** the theme filter chips and Pick tonight's movie.
+- **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims, and the book shrinks slightly as it slides away.
+  - Inactive panes are `inert`, so you can't click or tab into them.
+  - The address follows the view (`/`, `/#list`, `/#wall`).
+- **Switching:** use the top-left **LIST · BOOK · WALL** pill, or the round gold buttons on the screen edges, labeled with where they go. On phones, the edge buttons are small circles at the middle of each edge, kept separate from the page-turn arrows at the bottom.
+- **Wall:** just the posters, plus the **− | +** zoom pill. Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
+  - Watched posters are grayed out, and hovering shows the watched date.
+  - Clicking a poster opens it in the book.
+- **List ("The List"):** one plain list in diary order, not grouped. No dates.
+  - Optional filters: All / To watch / Watched, an "All themes" dropdown, and search.
+  - Watched rows are grayed out.
+  - The ✓ circle toggles watched, and **only that row updates in place**. Nothing re-renders or moves; the progress bar and that movie's Wall poster update too.
+- **Removed (James, 2026-12-20):** the picker, the theme chips, and the section grouping in the List.
 
 ## Still planned
 - Real movies and themes, plus TMDB posters, meta and trailers (James will supply the list).
@@ -79,3 +79,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Removed accounts and login, so anyone with the link can edit. Added a Recent activity panel: device, rough location, time, and Undo for every change. The date is now picked by clicking the handwritten date. Tested in the API and the browser, desktop and phone. Made Movie-List its own git repo on GitHub.
 - 2026-12-20: Added the Wall (drifting poster mosaic) and List (one bar per movie) views, with a view switcher, filters, search, a progress bar and Pick tonight's movie. Tested on desktop and phone.
 - 2026-12-20: Reworked the views. The order is now List ← Book → Wall, with edge arrows and slide transitions. The Wall is posters only, with zoom. Watched movies are grayed out in both views. Removed the theme chips and the picker, and the titles are no longer italic.
+- 2026-12-20: List, Book and Wall are now panes on one track that glides sideways between them. The edge buttons are bigger, round and labeled. The List is flat, with no dates and an optional theme dropdown, and checking a movie updates only that row.

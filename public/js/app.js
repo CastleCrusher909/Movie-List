@@ -146,7 +146,7 @@
     const next = { ...prev, ...patch };
     state.entries[id] = next;
     if (rerender) renderEntry(id);
-    refreshBrowse();
+    patchMovie(id);
     setStatus(id, 'Saving…');
     try {
       const r = await api(`/api/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ ...next, undoOf }) });
@@ -158,7 +158,7 @@
     } catch (err) {
       state.entries[id] = prev;
       if (rerender) renderEntry(id);
-      refreshBrowse();
+      patchMovie(id);
       setStatus(id, err.message || 'Couldn’t save. Try again.', true);
       return false;
     }
@@ -352,20 +352,27 @@
 
   /* ---------- other views: List (left of the book) and Wall (right of the book) ---------- */
   const ORDER = ['list', 'book', 'wall'];
-  const browse = document.getElementById('browse');
+  const track = document.getElementById('track');
+  const panes = { list: document.getElementById('listPane'), book: document.getElementById('bookPane'), wall: document.getElementById('wallPane') };
+  const wallPane = panes.wall, listPane = panes.list;
   const wallEl = document.getElementById('wall');
   const listEl = document.getElementById('list');
   const noneEl = document.getElementById('none');
   const qEl = document.getElementById('q');
+  const themeSel = document.getElementById('themeSel');
   const zoomEl = document.getElementById('zoom');
-  const filters = { status: 'all', q: '' };
+  const filters = { status: 'all', theme: 'all', q: '' };
   let currentView = 'book';
   const browsing = () => currentView !== 'book';
   const isWatched = (m) => Boolean(entryOf(m.id).date);
   const artOf = (m) => (m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx));
   const shortDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const byId = Object.fromEntries(ordered.map((m) => [m.id, m]));
+
+  themeSel.insertAdjacentHTML('beforeend', themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(''));
 
   function matches(m) {
+    if (filters.theme !== 'all' && m.theme !== filters.theme) return false;
     if (filters.status === 'todo' && isWatched(m)) return false;
     if (filters.status === 'done' && !isWatched(m)) return false;
     if (filters.q && !m.title.toLowerCase().includes(filters.q)) return false;
@@ -386,7 +393,13 @@
   const colsNow = () => Math.max(1, Math.min(maxCols(), wallCols || autoCols()));
   let cols = [];
   let renderedCols = 0;
-  function renderWall() {
+  const tileInner = (m) => {
+    const e = entryOf(m.id);
+    return `<div class="art" style="background:${artOf(m)}"></div>
+        ${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}
+        ${e.date ? `<div class="seen">Watched ${esc(shortDate(e.date))}</div>` : ''}`;
+  };
+  function renderWall({ animate = true } = {}) {
     const n = colsNow();
     renderedCols = n;
     const buckets = [...Array(n)].map(() => []);
@@ -394,87 +407,72 @@
     const gap = n >= 8 ? 8 : n >= 6 ? 12 : n >= 4 ? 18 : 22;
     wallEl.style.setProperty('--cols', n);
     wallEl.style.setProperty('--gap', `${gap}px`);
-    const tileW = (Math.min(innerWidth, 1600) - 2 * (innerWidth < 640 ? 14 : 28) - gap * (n - 1)) / n;
+    const tileW = (Math.min(innerWidth, 1600) - 2 * (innerWidth < 641 ? 14 : 96) - gap * (n - 1)) / n;
     wallEl.style.fontSize = `${Math.max(7, tileW / 11)}px`;
-    wallEl.innerHTML = buckets.map((b, c) => `<div class="col" data-col="${c}">${b.map((m) => {
-      const e = entryOf(m.id);
-      return `<button class="tile${e.date ? ' done' : ''}" data-open="${esc(m.id)}" aria-label="${esc(m.title)}${e.date ? ', watched' : ''}">
-        <div class="art" style="background:${artOf(m)}"></div>
-        ${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}
-        ${e.date ? `<div class="seen">Watched ${esc(shortDate(e.date))}</div>` : ''}
-      </button>`;
-    }).join('')}</div>`).join('');
+    wallEl.innerHTML = buckets.map((b, c) => `<div class="col" data-col="${c}">${b.map((m) =>
+      `<button class="tile${isWatched(m) ? ' done' : ''}" data-open="${esc(m.id)}" aria-label="${esc(m.title)}">${tileInner(m)}</button>`).join('')}</div>`).join('');
     cols = [...wallEl.querySelectorAll('.col')];
     drift();
-    reveal(wallEl.querySelectorAll('.tile'));
+    if (animate) reveal(wallEl.querySelectorAll('.tile'));
+    else wallEl.querySelectorAll('.tile').forEach((t) => t.classList.add('in'));
     document.getElementById('zIn').disabled = n <= 1;
     document.getElementById('zOut').disabled = n >= maxCols();
   }
   function zoomBy(d) {                         // d = +1 bigger posters, -1 smaller
     const n = Math.max(1, Math.min(maxCols(), colsNow() - d));
     if (n === renderedCols) return;
-    const ratio = browse.scrollTop / Math.max(1, browse.scrollHeight - browse.clientHeight);
+    const ratio = wallPane.scrollTop / Math.max(1, wallPane.scrollHeight - wallPane.clientHeight);
     wallCols = n;
     localStorage.setItem('wallCols', String(n));
-    renderWall();
-    wallEl.querySelectorAll('.tile').forEach((t) => { t.classList.add('in'); t.style.transitionDelay = ''; });
-    browse.scrollTop = ratio * (browse.scrollHeight - browse.clientHeight);
+    renderWall({ animate: false });
+    wallPane.scrollTop = ratio * (wallPane.scrollHeight - wallPane.clientHeight);
   }
   document.getElementById('zIn').onclick = () => zoomBy(1);
   document.getElementById('zOut').onclick = () => zoomBy(-1);
-  // trackpad pinch / ctrl+scroll
-  let wheelAcc = 0;
-  browse.addEventListener('wheel', (e) => {
-    if (currentView !== 'wall' || !e.ctrlKey) return;
+  let wheelAcc = 0;                            // trackpad pinch / ctrl+scroll
+  wallPane.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
     e.preventDefault();
     wheelAcc += e.deltaY;
     if (Math.abs(wheelAcc) > 40) { zoomBy(wheelAcc < 0 ? 1 : -1); wheelAcc = 0; }
   }, { passive: false });
-  // two-finger pinch on phones
-  let pinch0 = 0;
+  let pinch0 = 0;                              // two-finger pinch on phones
   const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  browse.addEventListener('touchstart', (e) => { if (currentView === 'wall' && e.touches.length === 2) pinch0 = dist(e.touches); }, { passive: true });
-  browse.addEventListener('touchmove', (e) => {
+  wallPane.addEventListener('touchstart', (e) => { if (e.touches.length === 2) pinch0 = dist(e.touches); }, { passive: true });
+  wallPane.addEventListener('touchmove', (e) => {
     if (!pinch0 || e.touches.length !== 2) return;
     e.preventDefault();
     const r = dist(e.touches) / pinch0;
     if (r > 1.3 || r < 0.77) { zoomBy(r > 1 ? 1 : -1); pinch0 = dist(e.touches); }
   }, { passive: false });
-  browse.addEventListener('touchend', () => { pinch0 = 0; }, { passive: true });
+  wallPane.addEventListener('touchend', () => { pinch0 = 0; }, { passive: true });
 
   function drift() {
-    if (currentView !== 'wall' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const y = browse.scrollTop;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const y = wallPane.scrollTop;
     cols.forEach((c, i) => { c.style.transform = `translateY(${(y * SPEEDS[i % SPEEDS.length]).toFixed(1)}px)`; });
   }
-  browse.addEventListener('scroll', () => requestAnimationFrame(drift), { passive: true });
+  wallPane.addEventListener('scroll', () => requestAnimationFrame(drift), { passive: true });
 
-  /* List: one bar per movie, grouped by theme. Watched ones are grayed out. */
+  /* List: one plain list in diary order. Watched rows are grayed out. */
+  const rowInner = (m) => {
+    const w = isWatched(m);
+    return `<span class="no">${pad(m.no)}</span>
+      <div class="thumb" style="background:${artOf(m)}"></div>
+      <div class="info"><div class="tt">${esc(m.title)}${m.sister ? '<span class="sis">SISTER\'S PICK</span>' : ''}</div>
+        <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}</div></div>
+      <button class="chk${w ? ' on' : ''}" data-toggle="${esc(m.id)}" title="${w ? 'Unmark' : 'Mark watched'}" aria-pressed="${w}" aria-label="Watched: ${esc(m.title)}">✓</button>`;
+  };
   function renderList() {
-    listEl.innerHTML = groups.map((g) => {
-      const items = g.movies.filter(matches);
-      if (!items.length) return '';
-      const done = g.movies.filter(isWatched).length;
-      return `<section class="lgroup"><h3><span>${esc(g.name)}</span><small>${done} / ${g.movies.length} watched</small></h3>
-        ${items.map((m) => {
-          const e = entryOf(m.id);
-          return `<div class="lrow${e.date ? ' done' : ''}" data-open="${esc(m.id)}" tabindex="0">
-            <span class="no">${pad(m.no)}</span>
-            <div class="thumb" style="background:${artOf(m)}"></div>
-            <div class="info"><div class="tt">${esc(m.title)}${m.sister ? '<span class="sis">SISTER\'S PICK</span>' : ''}</div>
-              <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}</div>
-              <div class="when-sm hand">${e.date ? esc(fmtDate(e.date)) : ''}</div></div>
-            <div class="when hand">${e.date ? esc(fmtDate(e.date)) : '<span class="dash">not yet</span>'}</div>
-            <button class="chk${e.date ? ' on' : ''}" data-toggle="${esc(m.id)}" title="${e.date ? 'Unmark' : 'Mark watched today'}" aria-label="${e.date ? `Unmark ${esc(m.title)}` : `Mark ${esc(m.title)} watched today`}">✓</button>
-          </div>`;
-        }).join('')}</section>`;
-    }).join('');
+    const items = ordered.filter(matches);
+    listEl.innerHTML = items.map((m) => `<div class="lrow${isWatched(m) ? ' done' : ''}" data-open="${esc(m.id)}" tabindex="0">${rowInner(m)}</div>`).join('');
+    noneEl.hidden = items.length > 0;
     reveal(listEl.querySelectorAll('.lrow'));
   }
 
-  // fade/rise items in as they scroll into view
+  // fade/rise items in as they come into view (including when their pane slides in)
   const io = 'IntersectionObserver' in window
-    ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { const t = en.target; t.classList.add('in'); io.unobserve(t); setTimeout(() => { t.style.transitionDelay = ''; }, 1100); } }), { root: browse, rootMargin: '0px 0px -5% 0px' })
+    ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { const t = en.target; t.classList.add('in'); io.unobserve(t); setTimeout(() => { t.style.transitionDelay = ''; }, 1100); } }), { rootMargin: '0px 0px -4% 0px' })
     : null;
   function reveal(nodes) {
     nodes.forEach((el, i) => {
@@ -484,39 +482,44 @@
     });
   }
 
-  function refreshBrowse() {
-    if (currentView === 'wall') { renderWall(); noneEl.hidden = true; }
-    if (currentView === 'list') { renderProgress(); renderList(); noneEl.hidden = ordered.some(matches); }
+  function renderBrowse() { renderProgress(); renderList(); renderWall(); }
+
+  // One movie changed: update just its row and poster in place. Nothing else moves.
+  function patchMovie(id) {
+    const m = byId[id]; if (!m) return;
+    const w = isWatched(m);
+    const row = listEl.querySelector(`.lrow[data-open="${CSS.escape(id)}"]`);
+    if (row) {
+      row.classList.toggle('done', w);
+      const c = row.querySelector('.chk');
+      c.classList.toggle('on', w); c.title = w ? 'Unmark' : 'Mark watched'; c.setAttribute('aria-pressed', String(w));
+    }
+    const tile = wallEl.querySelector(`.tile[data-open="${CSS.escape(id)}"]`);
+    if (tile) { tile.classList.toggle('done', w); tile.innerHTML = tileInner(m); }
+    renderProgress();
   }
 
-  /* switching views: List ← Book → Wall, with a sideways slide */
+  /* switching views: List | Book | Wall sit side by side and the track glides between them */
   const edgeL = document.getElementById('edgeL'), edgeR = document.getElementById('edgeR');
   const LABEL = { list: 'LIST', book: 'BOOK', wall: 'WALL' };
   function setView(v, { push = true, animate = true } = {}) {
     if (!ORDER.includes(v)) v = 'book';
-    const from = ORDER.indexOf(currentView), to = ORDER.indexOf(v);
+    const i = ORDER.indexOf(v);
     currentView = v;
     document.body.classList.toggle('browsing', v !== 'book');
     document.body.dataset.view = v;
-    browse.hidden = v === 'book';
-    wallEl.hidden = v !== 'wall';
-    listEl.hidden = v !== 'list';
-    document.getElementById('listHead').hidden = v !== 'list';
+    track.classList.toggle('instant', !animate);
+    track.style.transform = `translate3d(${-i * 100}vw,0,0)`;
+    if (!animate) { void track.offsetWidth; requestAnimationFrame(() => track.classList.remove('instant')); }
+    Object.entries(panes).forEach(([k, el]) => { el.inert = k !== v; });
     zoomEl.hidden = v !== 'wall';
     document.querySelectorAll('.views button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    const left = ORDER[to - 1], right = ORDER[to + 1];
+    const left = ORDER[i - 1], right = ORDER[i + 1];
     edgeL.hidden = !left; edgeR.hidden = !right;
     if (left) { document.getElementById('edgeLl').textContent = LABEL[left]; edgeL.dataset.go = left; }
     if (right) { document.getElementById('edgeRl').textContent = LABEL[right]; edgeR.dataset.go = right; }
     if (push) history.replaceState(null, '', v === 'book' ? location.pathname : `#${v}`);
-    if (v !== 'book') { browse.scrollTop = 0; refreshBrowse(); }
-    if (animate && from !== to) {
-      const el = v === 'book' ? scene : browse;
-      el.classList.remove('slide-l', 'slide-r'); void el.offsetWidth;
-      el.classList.add(to > from ? 'slide-r' : 'slide-l');
-    }
   }
-  [scene, browse].forEach((el) => el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('slide-l', 'slide-r'); }));
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
   });
@@ -524,36 +527,37 @@
   edgeR.onclick = () => setView(edgeR.dataset.go);
 
   function openInBook(id) {
+    goPage(pageOfMovie[id]);
     setView('book');
-    setTimeout(() => goPage(pageOfMovie[id]), 60);
   }
 
   document.getElementById('statusSeg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-status]'); if (!b) return;
     filters.status = b.dataset.status;
     e.currentTarget.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    refreshBrowse();
+    renderList();
   });
+  themeSel.addEventListener('change', () => { filters.theme = themeSel.value; renderList(); });
   let qTimer;
-  qEl.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { filters.q = qEl.value.trim().toLowerCase(); refreshBrowse(); }, 120); });
+  qEl.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { filters.q = qEl.value.trim().toLowerCase(); renderList(); }, 120); });
 
-  browse.addEventListener('click', (e) => {
+  [listPane, wallPane].forEach((pane) => pane.addEventListener('click', (e) => {
     const t = e.target.closest('[data-toggle]');
     if (t) {
-      e.stopPropagation();
       const id = t.dataset.toggle;
       save(id, { date: entryOf(id).date ? null : todayISO(), note: entryOf(id).note });
       return;
     }
     const o = e.target.closest('[data-open]'); if (o) openInBook(o.dataset.open);
-  });
-  browse.addEventListener('keydown', (e) => {
+  }));
+  listPane.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const o = e.target.closest('.lrow[data-open]'); if (o && e.target === o) openInBook(o.dataset.open);
   });
 
-  addEventListener('resize', () => { if (currentView === 'wall' && colsNow() !== renderedCols) renderWall(); });
+  addEventListener('resize', () => { if (colsNow() !== renderedCols) renderWall({ animate: false }); });
 
+  renderBrowse();
   setView(location.hash.slice(1) || 'book', { push: false, animate: false });
   addEventListener('hashchange', () => setView(location.hash.slice(1) || 'book', { push: false }));
 
@@ -561,7 +565,7 @@
   (async () => {
     try {
       const r = await api('/api/entries');
-      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); refreshBrowse(); }
+      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); renderBrowse(); }
     } catch { /* offline / static preview: show the book without saved data */ }
   })();
 })();
