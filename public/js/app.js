@@ -116,7 +116,7 @@
         <div class="notes"><textarea class="note" maxlength="2000" placeholder="Add notes…" aria-label="Notes"></textarea></div>
       </div>
       ${e.date ? '<div class="stamp big">WATCHED</div>' : ''}
-      <div class="admin-bar">${e.date ? '<button class="unmark">Unmark</button>' : '<button class="mark fill">✓ Watched today</button>'}<span class="status"></span></div>`;
+      <div class="admin-bar">${e.date ? '<button class="unmark">Unmark</button>' : '<button class="mark fill">Watched today?</button>'}<span class="status"></span></div>`;
     host.querySelector('.date-in').value = e.date || '';
     host.querySelector('textarea.note').value = e.note || '';
   }
