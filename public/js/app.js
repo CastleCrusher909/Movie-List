@@ -60,11 +60,20 @@
     return `<div class="face ${side(p)} page"><h2 class="sec">Contents</h2><ul class="toc two">${li}</ul>${curl(p)}</div>`;
   });
 
-  const movieLeft = (m) => (p) => `<div class="face ${side(p)} page">
+  const credits = (m) => `${m.director ? `<div class="cr"><span class="k">DIRECTED BY</span>${esc(m.director)}</div>` : ''}${m.cast && m.cast.length ? `<div class="cr"><span class="k">STARRING</span>${m.cast.map(esc).join(', ')}</div>` : ''}`;
+  const movieLeft = (m) => (p) => `<div class="face ${side(p)} page mpage">
       <div class="chap"><span>NO. ${pad(m.no)}</span><span>${esc(themeName[m.theme] || '').toUpperCase()}</span></div>
-      ${m.sister ? '<div class="sister">SISTER\'S<br>PICK</div>' : ''}
-      <div class="poster-lg"><div class="art" style="background:${m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx)}"></div>${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}<span class="tape a"></span><span class="tape b"></span></div>
-      <div class="mfoot"><div><div class="mtitle">${esc(m.title)}</div><div class="mmeta type">${esc(m.meta || '')}</div></div>${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}</div>
+      <div class="mtop">
+        <div class="poster-lg"><div class="art" style="background:${m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx)}"></div>${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}<span class="tape a"></span><span class="tape b"></span></div>
+        <div class="minfo">
+          <div class="mtitle">${esc(m.title)}</div>
+          <div class="mmeta type">${esc(m.meta || '')}</div>
+          ${credits(m)}
+          ${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}
+          ${m.sister ? '<div class="sister">SISTER\'S<br>PICK</div>' : ''}
+        </div>
+      </div>
+      ${m.summary ? `<p class="summary">${esc(m.summary)}</p>` : ''}
       <div class="folio">${folio(p)}</div></div>`;
   const movieRight = (m) => (p) => `<div class="face ${side(p)} page lined"><div class="entry" data-id="${esc(m.id)}"></div><div class="folio">${folio(p)}</div>${curl(p)}</div>`;
 

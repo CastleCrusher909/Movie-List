@@ -4,6 +4,7 @@
 //    Saved dates and notes are tied to the id, so don't change an id after you start logging.
 //  - `theme` must match a theme id below. Movies appear in this order within their theme.
 //  - `sister: true` adds the "Sister's pick" stamp.
+//  - `director` (text), `cast` (list of names) and `summary` (a few sentences) show on the poster page.
 window.DIARY = {
   themes: [
     { id: 'heist', name: 'Heist' },
@@ -35,5 +36,9 @@ window.DIARY = {
     meta: 'YEAR · RUNTIME · RATING', // filled from TMDB later
     poster: null,                     // poster image URL later; null = placeholder art
     trailer: null,                    // trailer URL later
+    // filled from TMDB later; placeholder text so the page layout can be seen
+    director: 'Director Name',
+    cast: ['Lead Actor', 'Second Actor', 'Third Actor'],
+    summary: 'A short summary of the movie goes here: two or three sentences about who it follows, what goes wrong, and why it is worth a family movie night. The real summaries come in with the real movie list.',
   })),
 };
