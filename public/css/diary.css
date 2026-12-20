@@ -165,8 +165,8 @@
     background:transparent;border:0;outline:0;resize:none;padding:0;margin-top:-.15em}
   textarea.note{height:calc(1.28em * 11);cursor:text}
   textarea.note::placeholder{color:rgba(37,64,122,.35)}
-  .admin-bar{position:absolute;left:6.75em;right:2.2em;bottom:2.3em;display:flex;align-items:center;gap:.5em;font-size:.56em;z-index:3}
-  .admin-bar button{font:inherit;font-family:"Special Elite",monospace;letter-spacing:.12em;padding:.55em .9em;border-radius:2em;cursor:pointer;border:1.5px solid var(--red);background:transparent;color:var(--red)}
+  .admin-bar{position:absolute;left:6.75em;right:2.2em;top:calc(29.27em / .56);height:calc(1.6em / .56);display:flex;align-items:center;gap:.5em;font-size:.56em;z-index:3}
+  .admin-bar button{font:inherit;font-family:"Special Elite",monospace;letter-spacing:.12em;padding:.32em .9em;line-height:1.2;border-radius:2em;cursor:pointer;border:1.5px solid var(--red);background:transparent;color:var(--red)}
   .admin-bar button.fill{background:var(--red);color:#fff}
   .admin-bar button:hover{filter:brightness(1.1)}
   .admin-bar .status{margin-left:auto;font-family:Inter;color:var(--ink-soft);letter-spacing:.04em}
