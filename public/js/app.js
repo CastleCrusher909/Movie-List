@@ -8,7 +8,6 @@
   /* ---------- helpers ---------- */
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => String(n).padStart(2, '0');
-  const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
   const fmtDate = (iso) =>
     new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -55,19 +54,11 @@
   add(() => `<div class="face back endpaper"><div class="bookplate"><div class="hand" style="font-size:2.4em">Merry Christmas!</div></div></div>`);
 
   const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
-  // Merry Christmas | (camera page), then the contents fill one open spread
-  add(filler);
-  let roman = 0;
-
-  const PER_TOC = 25;
-  for (let s = 0; s < ordered.length; s += PER_TOC) {
-    const chunk = ordered.slice(s, s + PER_TOC);
-    const r = ROMAN[roman++] || '';
-    add((p) => {
-      const li = chunk.map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
-      return `<div class="face ${side(p)} page"><h2 class="sec">Contents</h2><ul class="toc">${li}</ul><div class="folio">${r}</div>${curl(p)}</div>`;
-    });
-  }
+  // Merry Christmas | Contents (every movie, two columns on one page), then the movie spreads
+  add((p) => {
+    const li = ordered.map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
+    return `<div class="face ${side(p)} page"><h2 class="sec">Contents</h2><ul class="toc two">${li}</ul>${curl(p)}</div>`;
+  });
 
   const movieLeft = (m) => (p) => `<div class="face ${side(p)} page">
       <div class="chap"><span>NO. ${pad(m.no)}</span><span>${esc(themeName[m.theme] || '').toUpperCase()}</span></div>
@@ -78,7 +69,6 @@
   const movieRight = (m) => (p) => `<div class="face ${side(p)} page lined"><div class="entry" data-id="${esc(m.id)}"></div><div class="folio">${folio(p)}</div>${curl(p)}</div>`;
 
   // every movie is one spread: poster on the left page, diary entry on the right (theme stays on the page label)
-  if (pages.length % 2 === 0) add(filler);
   firstNumbered = pages.length;
   ordered.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
   if (pages.length % 2 === 0) add(filler);
@@ -287,6 +277,8 @@
     document.getElementById('prev').classList.toggle('gone', atStart);
     document.getElementById('next').classList.toggle('gone', atEnd);
     document.getElementById('toContents').classList.toggle('gone', atStart);
+    document.getElementById('openBook').classList.toggle('gone', !atStart);
+    document.querySelector('#bookPane .ui').classList.toggle('closed', atStart);
   }
   function flip(l, forward) {
     l.classList.add('turning'); l.style.zIndex = 1000;
@@ -320,7 +312,8 @@
 
   document.getElementById('next').onclick = next;
   document.getElementById('prev').onclick = prev;
-  const CONTENTS = 3;
+  document.getElementById('openBook').onclick = next;
+  const CONTENTS = 2;
   document.getElementById('toContents').onclick = () => goPage(CONTENTS);
 
   addEventListener('keydown', (e) => {

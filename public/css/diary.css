@@ -152,6 +152,11 @@
   .ui button:hover{background:rgba(217,177,95,.12)}
   .ui button{transition:opacity .35s,visibility .35s}
   .ui button.gone{opacity:0;visibility:hidden;pointer-events:none}
+  /* closed cover: only the OPEN button, centred; open book: ‹ CONTENTS › */
+  .ui.closed #prev,.ui.closed #next,.ui.closed #toContents{display:none}
+  .ui:not(.closed) #openBook{display:none}
+  .ui button.open-btn{background:linear-gradient(100deg,#b98a3a,#f3d58c);border:0;color:#24150d;padding:0 26px;letter-spacing:.25em}
+  .ui button.open-btn:hover{filter:brightness(1.08);background:linear-gradient(100deg,#b98a3a,#f3d58c)}
 
   /* ---------- live site additions ---------- */
   .stamp.big{mix-blend-mode:multiply;pointer-events:none}
@@ -168,6 +173,9 @@
   .admin-bar .status{margin-left:auto;font-family:Inter;color:var(--ink-soft);letter-spacing:.04em}
   .admin-bar .status.err{color:var(--red)}
   .toc li .box{pointer-events:none}
+  .toc.two{columns:2;column-gap:1.3em;font-size:.5em}
+  .toc.two li{break-inside:avoid;gap:.4em;padding:.26em 0}
+  .toc.two li .pg{width:1.6em}
 
   /* recent activity */
   .auth{position:fixed;top:14px;right:16px;z-index:20;display:flex;gap:10px;align-items:center}
