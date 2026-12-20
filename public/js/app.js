@@ -1,0 +1,357 @@
+(() => {
+  'use strict';
+
+  const { themes, movies } = window.DIARY;
+  const book = document.getElementById('book');
+  const scene = document.getElementById('scene');
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n) => String(n).padStart(2, '0');
+  const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+  const fmtDate = (iso) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const hue = (i) => [[28, 350], [215, 265], [345, 30], [140, 190], [40, 355], [265, 320], [190, 160], [220, 15], [330, 280], [18, 62]][i % 10];
+  const placeholderArt = (i) => {
+    const [a, b] = hue(i);
+    return `radial-gradient(circle at ${30 + (i * 9) % 40}% ${28 + (i * 13) % 30}%, hsla(${a},70%,62%,.95), transparent 45%),radial-gradient(circle at 70% 85%, hsla(${b},65%,45%,.9), transparent 55%),linear-gradient(${140 + i * 20}deg, hsl(${a},45%,20%), hsl(${b},50%,10%))`;
+  };
+
+  const camera = (cls = '') => `<svg class="${cls}" viewBox="6 3 115 89" aria-hidden="true">
+    <defs><linearGradient id="gold${cls}" x1="0" x2="1"><stop offset="0" stop-color="#fbe7a6"/><stop offset=".45" stop-color="#e7c06e"/><stop offset="1" stop-color="#b98a3a"/></linearGradient>
+    <mask id="m${cls}"><rect width="124" height="96" fill="#fff"/>
+      <circle cx="27" cy="22" r="6" fill="#000"/><circle cx="63" cy="22" r="6" fill="#000"/>
+      <rect x="16" y="50" width="56" height="3.2" rx="1.6" fill="#000"/>
+      <rect x="12" y="62" width="9" height="2.6" rx="1.3" fill="#000"/><rect x="12" y="68" width="9" height="2.6" rx="1.3" fill="#000"/>
+    </mask></defs>
+    <g fill="${cls === 'camera-ink' ? 'currentColor' : `url(#gold${cls})`}" mask="url(#m${cls})">
+      <circle cx="27" cy="22" r="19"/><circle cx="63" cy="22" r="19"/>
+      <polygon points="39,42 45,33 51,42"/>
+      <rect x="6" y="42" width="78" height="40" rx="6"/>
+      <rect x="34" y="70" width="22" height="22" rx="3"/>
+      <rect x="88" y="52" width="7" height="22" rx="2"/>
+      <path d="M100 54 L118 46 Q121 45 121 48 L121 78 Q121 81 118 80 L100 72 Q98 71 98 69 L98 57 Q98 55 100 54Z"/>
+    </g></svg>`;
+
+  /* ---------- data ---------- */
+  const groups = themes.map((t) => ({ ...t, movies: movies.filter((m) => m.theme === t.id) }));
+  const ordered = groups.flatMap((g) => g.movies);
+  ordered.forEach((m, i) => { m.no = i + 1; m.idx = i; });
+  const themeName = Object.fromEntries(themes.map((t) => [t.id, t.name]));
+  const state = { entries: {}, activity: [] };
+
+  /* ---------- pages (even index = right/front, odd = left/back) ---------- */
+  const pages = [];               // functions (pageIndex) => html
+  const pageOfMovie = {}, pageOfTheme = {};
+  const add = (fn) => { pages.push(fn); return pages.length - 1; };
+  const side = (p) => (p % 2 === 0 ? 'front' : 'back');
+  const curl = (p) => (p % 2 === 0 ? '<div class="curl"></div>' : '');
+  let firstNumbered = Infinity;
+  const folio = (p) => (p >= firstNumbered ? p - firstNumbered + 1 : '');
+
+  add(() => `<div class="face front cover"><div class="frame"></div><div class="elastic"></div>
+    <div><div class="kicker foil">EST. CHRISTMAS 2026</div><h1 class="foil">The Family<br>Movie Diary</h1>${camera('camera')}</div></div>`);
+  add(() => `<div class="face back endpaper"><div class="bookplate"><div class="hand" style="font-size:2.4em">Merry Christmas!</div></div></div>`);
+
+  let roman = 0;
+  add((p) => {
+    const li = groups.map((g, i) => `<li data-theme="${esc(g.id)}"><span class="n">${pad(i + 1)}</span><span class="t">${esc(g.name)}</span><span class="c">${g.movies.length} FILMS</span><span class="pg">${folio(pageOfTheme[g.id])}</span></li>`).join('');
+    return `<div class="face ${side(p)} page"><h2 class="sec">Themes</h2><ul class="themes">${li}</ul><div class="folio">${ROMAN[0]}</div>${curl(p)}</div>`;
+  });
+  roman = 1;
+
+  const PER_TOC = 25;
+  for (let s = 0; s < ordered.length; s += PER_TOC) {
+    const chunk = ordered.slice(s, s + PER_TOC);
+    const r = ROMAN[roman++] || '';
+    add((p) => {
+      const li = chunk.map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
+      return `<div class="face ${side(p)} page"><h2 class="sec">Contents</h2><ul class="toc">${li}</ul><div class="folio">${r}</div>${curl(p)}</div>`;
+    });
+  }
+
+  const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
+  const movieLeft = (m) => (p) => `<div class="face ${side(p)} page">
+      <div class="chap"><span>NO. ${pad(m.no)}</span><span>${esc(themeName[m.theme] || '').toUpperCase()}</span></div>
+      ${m.sister ? '<div class="sister">SISTER\'S<br>PICK</div>' : ''}
+      <div class="poster-lg"><div class="art" style="background:${m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx)}"></div>${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}<span class="tape a"></span><span class="tape b"></span></div>
+      <div class="mfoot"><div><div class="mtitle">${esc(m.title)}</div><div class="mmeta type">${esc(m.meta || '')}</div></div>${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}</div>
+      <div class="folio">${folio(p)}</div></div>`;
+  const movieRight = (m) => (p) => `<div class="face ${side(p)} page lined"><div class="entry" data-id="${esc(m.id)}"></div><div class="folio">${folio(p)}</div>${curl(p)}</div>`;
+
+  groups.forEach((g) => {
+    if (pages.length % 2 === 1) add(filler);
+    pageOfTheme[g.id] = add((p) => `<div class="face ${side(p)} page divider"><h2>${esc(g.name)}</h2><p>${g.movies.length} films</p><div class="folio">${folio(p)}</div>${curl(p)}</div>`);
+    if (firstNumbered === Infinity) firstNumbered = pageOfTheme[g.id];
+    g.movies.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
+  });
+  if (pages.length % 2 === 0) add(filler);
+  add(() => `<div class="face back backcover">THE END</div>`);
+
+  /* ---------- build leaves ---------- */
+  const els = [];
+  for (let k = 0; k * 2 < pages.length; k++) {
+    const l = document.createElement('div');
+    l.className = 'leaf';
+    l.innerHTML = pages[2 * k](2 * k) + (pages[2 * k + 1] ? pages[2 * k + 1](2 * k + 1) : '');
+    l.querySelectorAll('.face').forEach((fc) => { const s = document.createElement('div'); s.className = 'shade'; fc.appendChild(s); });
+    book.appendChild(l);
+    els.push(l);
+  }
+  const N = els.length;
+
+  /* ---------- entries (watched date + notes) — anyone with the link can edit ---------- */
+  const entryOf = (id) => state.entries[id] || { date: null, note: '' };
+  const titleOf = Object.fromEntries(ordered.map((m) => [m.id, m.title]));
+
+  function renderEntry(id) {
+    const host = book.querySelector(`.entry[data-id="${CSS.escape(id)}"]`);
+    if (!host) return;
+    const e = entryOf(id);
+    host.innerHTML = `<div class="margin-rule"></div>
+      <div class="log${e.date ? '' : ' empty'}">
+        <div class="row"><span class="lab">DATE WATCHED</span>
+          <button class="val date-pick" title="Pick the date">${e.date ? esc(fmtDate(e.date)) : '_ _ _ _ _ _ _ _'}</button>
+          <input type="date" class="date-in" aria-label="Date watched" tabindex="-1"></div>
+        <div class="notes"><textarea class="note" maxlength="2000" placeholder="Add notes…" aria-label="Notes"></textarea></div>
+      </div>
+      ${e.date ? '<div class="stamp big">WATCHED</div>' : ''}
+      <div class="admin-bar">${e.date ? '<button class="unmark">Unmark</button>' : '<button class="mark fill">✓ Watched today</button>'}<span class="status"></span></div>`;
+    host.querySelector('.date-in').value = e.date || '';
+    host.querySelector('textarea.note').value = e.note || '';
+    const li = book.querySelector(`li[data-movie="${CSS.escape(id)}"]`);
+    if (li) li.classList.toggle('done', Boolean(e.date));
+  }
+  const renderAll = () => ordered.forEach((m) => renderEntry(m.id));
+
+  const setStatus = (id, text, err = false) => {
+    const s = book.querySelector(`.entry[data-id="${CSS.escape(id)}"] .status`);
+    if (s) { s.textContent = text; s.classList.toggle('err', err); }
+  };
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      credentials: 'same-origin',
+      ...opts,
+      headers: { 'Content-Type': 'application/json', 'X-Diary': '1', ...(opts.headers || {}) },
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* non-JSON */ }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async function save(id, patch, { rerender = true, undoOf = null } = {}) {
+    const prev = entryOf(id);
+    const next = { ...prev, ...patch };
+    state.entries[id] = next;
+    if (rerender) renderEntry(id);
+    setStatus(id, 'Saving…');
+    try {
+      const r = await api(`/api/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ ...next, undoOf }) });
+      if (!r.ok) throw new Error(r.data.error || 'Couldn’t save.');
+      if (r.data.entry === null) delete state.entries[id];
+      setStatus(id, 'Saved ✓');
+      activityStale = true;
+      return true;
+    } catch (err) {
+      state.entries[id] = prev;
+      if (rerender) renderEntry(id);
+      setStatus(id, err.message || 'Couldn’t save. Try again.', true);
+      return false;
+    }
+  }
+
+  const noteTimers = {};
+  const currentNote = (id) => {
+    const t = book.querySelector(`.entry[data-id="${CSS.escape(id)}"] textarea.note`);
+    return t ? t.value : entryOf(id).note;
+  };
+  book.addEventListener('change', (e) => {
+    const input = e.target.closest('.date-in');
+    if (!input) return;
+    const id = input.closest('.entry').dataset.id;
+    save(id, { date: input.value || null, note: currentNote(id) });
+  });
+  book.addEventListener('input', (e) => {
+    const t = e.target.closest('textarea.note');
+    if (!t) return;
+    const id = t.closest('.entry').dataset.id;
+    setStatus(id, 'Typing…');
+    clearTimeout(noteTimers[id]);
+    noteTimers[id] = setTimeout(() => save(id, { note: t.value }, { rerender: false }), 900);
+  });
+  book.addEventListener('focusout', (e) => {
+    const t = e.target.closest('textarea.note');
+    if (!t) return;
+    const id = t.closest('.entry').dataset.id;
+    if (t.value !== entryOf(id).note) { clearTimeout(noteTimers[id]); save(id, { note: t.value }, { rerender: false }); }
+  });
+
+  /* ---------- recent activity ---------- */
+  const modal = document.getElementById('activityModal');
+  const list = document.getElementById('activityList');
+  let activityStale = true;
+
+  const ago = (iso) => {
+    const s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} hr ago`;
+    return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  };
+  function describe(a) {
+    const t = `<b>${esc(titleOf[a.movieId] || a.movieId)}</b>`;
+    const undo = a.undoOf ? ' (undo)' : '';
+    if (a.kind === 'watched') return `Marked ${t} watched — ${esc(fmtDate(a.newDate))}${undo}`;
+    if (a.kind === 'unwatched') return `Unmarked ${t}${undo}`;
+    if (a.kind === 'date') return `Changed ${t}'s date to ${esc(fmtDate(a.newDate))}${undo}`;
+    if (!a.prevNote) return `Added notes on ${t}${undo}`;
+    if (!a.newNote) return `Cleared notes on ${t}${undo}`;
+    return `Edited notes on ${t}${undo}`;
+  }
+  function renderActivity() {
+    if (!state.activity.length) { list.innerHTML = '<li class="empty-act">No changes yet.</li>'; return; }
+    const latest = {};
+    state.activity.forEach((a) => { if (!(a.movieId in latest)) latest[a.movieId] = a.id; });
+    list.innerHTML = state.activity.map((a) => `<li>
+        <div class="what"><a href="#" data-go="${esc(a.movieId)}">${describe(a)}</a></div>
+        <div class="meta"><span>${esc(ago(a.at))}</span><span>${esc(a.who || 'unknown device')}</span>
+          ${latest[a.movieId] === a.id ? `<button class="undo" data-undo="${a.id}">Undo</button>` : ''}</div>
+      </li>`).join('');
+  }
+  async function loadActivity() {
+    const r = await api('/api/activity');
+    if (r.ok) { state.activity = r.data.activity || []; activityStale = false; }
+    renderActivity();
+  }
+  const openActivity = () => { modal.classList.add('open'); renderActivity(); if (activityStale) loadActivity(); };
+  const closeActivity = () => modal.classList.remove('open');
+  document.getElementById('activityBtn').onclick = openActivity;
+  document.getElementById('activityClose').onclick = closeActivity;
+  modal.addEventListener('click', async (e) => {
+    if (e.target === modal) { closeActivity(); return; }
+    const go = e.target.closest('[data-go]');
+    if (go) { e.preventDefault(); closeActivity(); goPage(pageOfMovie[go.dataset.go] + 1); return; }
+    const u = e.target.closest('[data-undo]');
+    if (u) {
+      const a = state.activity.find((x) => x.id === Number(u.dataset.undo));
+      if (!a) return;
+      u.disabled = true; u.textContent = 'Undoing…';
+      const ok = await save(a.movieId, { date: a.prevDate, note: a.prevNote }, { undoOf: a.id });
+      if (ok) await loadActivity(); else { u.disabled = false; u.textContent = 'Undo'; }
+    }
+  });
+
+  /* ---------- navigation ---------- */
+  let cur = 0;          // leaves flipped
+  let view = 'R';       // phone: which page of the spread is showing
+  const single = () => document.body.classList.contains('single');
+
+  function zFix() { els.forEach((l, i) => { if (!l.classList.contains('turning')) l.style.zIndex = i < cur ? i + 1 : N - i + 1; }); }
+  function render() {
+    book.classList.toggle('closed', cur === 0);
+    book.classList.toggle('ended', cur === N);
+    if (cur === 0) view = 'R';
+    if (cur === N) view = 'L';
+    book.classList.toggle('view-right', view === 'R');
+    book.classList.toggle('view-left', view === 'L');
+  }
+  function flip(l, forward) {
+    l.classList.add('turning'); l.style.zIndex = 1000;
+    l.classList.toggle('flipped', forward);
+    clearTimeout(l._t);
+    l._t = setTimeout(() => { l.classList.remove('turning'); zFix(); }, 1100);
+  }
+  function flipTo(target) {
+    target = Math.max(0, Math.min(N, target));
+    if (target === cur) return;
+    const fwd = target > cur;
+    const idx = fwd ? [...Array(target - cur)].map((_, k) => cur + k) : [...Array(cur - target)].map((_, k) => cur - 1 - k);
+    const instant = idx.slice(0, Math.max(0, idx.length - 2));   // long jumps: snap the middle pages
+    const animated = idx.slice(instant.length);
+    instant.forEach((i) => { els[i].style.transition = 'none'; els[i].classList.toggle('flipped', fwd); });
+    cur = target; zFix();
+    if (instant.length) { void book.offsetWidth; instant.forEach((i) => { els[i].style.transition = ''; }); }
+    animated.forEach((i, k) => setTimeout(() => flip(els[i], fwd), k * 160));
+  }
+  function goPage(p) {
+    p = Math.max(0, Math.min(pages.length - 1, p));
+    const even = p % 2 === 0;
+    view = even ? 'R' : 'L';
+    flipTo(even ? p / 2 : (p + 1) / 2);
+    render();
+  }
+  const currentPage = () => (view === 'R' ? 2 * cur : 2 * cur - 1);
+  function next() { single() ? goPage(currentPage() + 1) : (flipTo(cur + 1), view = 'L', render()); }
+  function prev() { single() ? goPage(currentPage() - 1) : (flipTo(cur - 1), view = 'L', render()); }
+
+  document.getElementById('next').onclick = next;
+  document.getElementById('prev').onclick = prev;
+  document.getElementById('toThemes').onclick = () => goPage(2);
+  document.getElementById('toContents').onclick = () => goPage(3);
+
+  addEventListener('keydown', (e) => {
+    if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowRight') next();
+    if (e.key === 'ArrowLeft') prev();
+  });
+
+  let swiped = false;
+  book.addEventListener('click', (e) => {
+    if (swiped) { swiped = false; return; }
+    const m = e.target.closest('[data-movie]'); if (m) { goPage(pageOfMovie[m.dataset.movie]); return; }
+    const t = e.target.closest('[data-theme]'); if (t) { goPage(pageOfTheme[t.dataset.theme]); return; }
+    const dp = e.target.closest('.date-pick');
+    if (dp) {
+      const input = dp.parentElement.querySelector('.date-in');
+      try { input.showPicker(); } catch { input.focus(); input.click(); }
+      return;
+    }
+    const mk = e.target.closest('.mark, .unmark');
+    if (mk) {
+      const id = mk.closest('.entry').dataset.id;
+      save(id, { date: mk.classList.contains('mark') ? todayISO() : null, note: currentNote(id) });
+      return;
+    }
+    if (e.target.closest('input, textarea, button, a, .admin-bar, .notes')) return;
+    const face = e.target.closest('.face'); if (!face) return;
+    if (single()) (e.clientX > innerWidth / 2 ? next : prev)();
+    else (face.classList.contains('front') ? next : prev)();
+  });
+
+  let tx = 0, ty = 0;
+  scene.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  scene.addEventListener('touchend', (e) => {
+    if (e.target.closest('input, textarea')) return;
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = true; (dx < 0 ? next : prev)(); setTimeout(() => { swiped = false; }, 400); }
+  }, { passive: true });
+
+  /* ---------- sizing ---------- */
+  function size() {
+    const isSingle = innerWidth < 760 || innerWidth / innerHeight < 0.85;
+    document.body.classList.toggle('single', isSingle);
+    let pageH;
+    if (isSingle) pageH = Math.min(innerHeight * 0.8, (innerWidth * 0.94) / 0.71);
+    else pageH = Math.min(innerHeight * 0.76, Math.min(innerWidth * 0.9, 1180) / 1.42);
+    const pageW = pageH * 0.71;
+    Object.assign(book.style, { width: `${2 * pageW}px`, height: `${pageH}px`, fontSize: `${pageW / 23}px` });
+    Object.assign(scene.style, isSingle ? { width: `${pageW}px`, height: `${pageH}px` } : { width: '', height: '' });
+    if (!isSingle && cur > 0 && cur < N) view = 'L';
+    render();
+  }
+  addEventListener('resize', size);
+  book.style.transition = 'none';               // no slide-in on first load
+  size(); zFix(); render(); renderAll();
+  requestAnimationFrame(() => requestAnimationFrame(() => { book.style.transition = ''; }));
+
+  /* ---------- load saved data ---------- */
+  (async () => {
+    try {
+      const r = await api('/api/entries');
+      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); }
+    } catch { /* offline / static preview: show the book without saved data */ }
+  })();
+})();

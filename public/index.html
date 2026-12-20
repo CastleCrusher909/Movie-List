@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Family Movie Diary</title>
+<meta name="theme-color" content="#120b09">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,300..800&family=Caveat:wght@400..700&family=Special+Elite&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/diary.css">
+</head>
+<body>
+
+<div class="auth">
+  <button id="activityBtn">RECENT ACTIVITY</button>
+</div>
+
+<div class="scene" id="scene">
+  <div class="book closed" id="book">
+    <div class="shadow"></div>
+    <div class="ribbon"></div>
+  </div>
+</div>
+
+<div class="ui">
+  <button class="arrow" id="prev" aria-label="Previous page">‹</button>
+  <button id="toThemes">THEMES</button>
+  <button id="toContents">CONTENTS</button>
+  <button class="arrow" id="next" aria-label="Next page">›</button>
+</div>
+
+<div class="modal" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="actTitle">
+  <div class="card act">
+    <h2 id="actTitle">Recent activity</h2>
+    <p>Every change to the diary, newest first. Undo puts a movie back the way it was before that change.</p>
+    <ul class="act-list" id="activityList"></ul>
+    <div class="actions"><button type="button" id="activityClose">Close</button></div>
+  </div>
+</div>
+
+<script src="/js/movies.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

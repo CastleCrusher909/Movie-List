@@ -1,0 +1,9 @@
+name = "family-movie-diary"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "movie-diary"
+# Replace with the id printed by `npx wrangler d1 create movie-diary` before deploying.
+database_id = "00000000-0000-0000-0000-000000000000"
