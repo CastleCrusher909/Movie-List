@@ -35,11 +35,11 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Movie data** is in `public/js/movies.js`, still a placeholder. Each movie needs a permanent `id`.
 
 ## Other views: List ← Book → Wall
-- **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims, and the book shrinks slightly as it slides away.
+- **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims. The book is dimmed with an overlay, never by fading or scaling it, because that made its 3D pages flash white. The fixed buttons have no blur, so they don't redraw every frame.
   - Inactive panes are `inert`, so you can't click or tab into them.
   - The address follows the view (`/`, `/#list`, `/#wall`).
 - **Switching:** use the top-left **LIST · BOOK · WALL** pill, or the round gold buttons on the screen edges, labeled with where they go. On phones, the edge buttons are small circles at the middle of each edge, kept separate from the page-turn arrows at the bottom.
-- **Wall:** just the posters, plus the **− | +** zoom pill. Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
+- **Wall:** just the posters, plus the **− | +** zoom pill. Zooming animates: each poster on screen glides and resizes from its old spot to its new one, and newly visible posters fade in. Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
   - Watched posters are grayed out, and hovering shows the watched date.
   - Clicking a poster opens it in the book.
 - **List ("The List"):** one plain list in diary order, not grouped. No dates.
@@ -80,3 +80,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Added the Wall (drifting poster mosaic) and List (one bar per movie) views, with a view switcher, filters, search, a progress bar and Pick tonight's movie. Tested on desktop and phone.
 - 2026-12-20: Reworked the views. The order is now List ← Book → Wall, with edge arrows and slide transitions. The Wall is posters only, with zoom. Watched movies are grayed out in both views. Removed the theme chips and the picker, and the titles are no longer italic.
 - 2026-12-20: List, Book and Wall are now panes on one track that glides sideways between them. The edge buttons are bigger, round and labeled. The List is flat, with no dates and an optional theme dropdown, and checking a movie updates only that row.
+- 2026-12-20: Wall zoom now animates, with posters gliding to their new spots. Fixed the white flash on the book when switching views: dim with an overlay instead of opacity/scale on the 3D book, give panes a solid background, and drop backdrop blur from the floating buttons.

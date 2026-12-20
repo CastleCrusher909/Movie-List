@@ -422,10 +422,35 @@
     const n = Math.max(1, Math.min(maxCols(), colsNow() - d));
     if (n === renderedCols) return;
     const ratio = wallPane.scrollTop / Math.max(1, wallPane.scrollHeight - wallPane.clientHeight);
+    // FLIP: remember where each visible poster is, re-lay out, then glide them from old spot to new
+    const H = innerHeight;
+    const before = {};
+    wallEl.querySelectorAll('.tile').forEach((t) => {
+      const r = t.getBoundingClientRect();
+      if (r.bottom > -H * 0.2 && r.top < H * 1.2) before[t.dataset.open] = r;
+    });
     wallCols = n;
     localStorage.setItem('wallCols', String(n));
     renderWall({ animate: false });
     wallPane.scrollTop = ratio * (wallPane.scrollHeight - wallPane.clientHeight);
+    drift();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+    const ease = 'cubic-bezier(.2,.75,.2,1)';
+    wallEl.querySelectorAll('.tile').forEach((t, i) => {
+      const r = t.getBoundingClientRect();
+      if (r.bottom < -H * 0.2 || r.top > H * 1.2) return;            // off screen: skip
+      const b = before[t.dataset.open];
+      if (b) {
+        const k = b.width / r.width;
+        t.animate([
+          { transformOrigin: '0 0', transform: `translate(${b.left - r.left}px, ${b.top - r.top}px) scale(${k})` },
+          { transformOrigin: '0 0', transform: 'none' },
+        ], { duration: 650, easing: ease });
+      } else {
+        t.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }],
+          { duration: 500, delay: 120 + (i % 6) * 30, easing: ease, fill: 'backwards' });
+      }
+    });
   }
   document.getElementById('zIn').onclick = () => zoomBy(1);
   document.getElementById('zOut').onclick = () => zoomBy(-1);
