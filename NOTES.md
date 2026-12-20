@@ -95,3 +95,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: LIVE at https://family-movie-diary.pages.dev (Cloudflare Pages project `family-movie-diary`, production branch main; D1 `movie-diary` id in wrangler.toml).
   - Deployed with `npm run deploy`, which runs `wrangler pages deploy public`. Cloudflare isn't connected to GitHub, so pushing does NOT redeploy: run the deploy after changes.
   - Tested saving and activity live, then wiped the test rows so the diary starts empty.
+- 2026-12-20: Removed the Themes page, the theme section divider pages, and the THEMES button from the diary. Order: cover → Merry Christmas | camera page → Contents i | Contents ii (one open spread) → one spread per movie, numbered from page 1 → THE END. Each movie page still shows its theme in the "NO. xx · THEME" label, and the List keeps its theme filter.

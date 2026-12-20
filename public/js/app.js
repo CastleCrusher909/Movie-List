@@ -43,7 +43,7 @@
 
   /* ---------- pages (even index = right/front, odd = left/back) ---------- */
   const pages = [];               // functions (pageIndex) => html
-  const pageOfMovie = {}, pageOfTheme = {};
+  const pageOfMovie = {};
   const add = (fn) => { pages.push(fn); return pages.length - 1; };
   const side = (p) => (p % 2 === 0 ? 'front' : 'back');
   const curl = (p) => (p % 2 === 0 ? '<div class="curl"></div>' : '');
@@ -54,12 +54,10 @@
     <div><div class="kicker foil">EST. CHRISTMAS 2026</div><h1 class="foil">The Family<br>Movie Diary</h1>${camera('camera')}</div></div>`);
   add(() => `<div class="face back endpaper"><div class="bookplate"><div class="hand" style="font-size:2.4em">Merry Christmas!</div></div></div>`);
 
+  const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
+  // Merry Christmas | (camera page), then the contents fill one open spread
+  add(filler);
   let roman = 0;
-  add((p) => {
-    const li = groups.map((g, i) => `<li data-theme="${esc(g.id)}"><span class="n">${pad(i + 1)}</span><span class="t">${esc(g.name)}</span><span class="c">${g.movies.length} FILMS</span><span class="pg">${folio(pageOfTheme[g.id])}</span></li>`).join('');
-    return `<div class="face ${side(p)} page"><h2 class="sec">Themes</h2><ul class="themes">${li}</ul><div class="folio">${ROMAN[0]}</div>${curl(p)}</div>`;
-  });
-  roman = 1;
 
   const PER_TOC = 25;
   for (let s = 0; s < ordered.length; s += PER_TOC) {
@@ -71,7 +69,6 @@
     });
   }
 
-  const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
   const movieLeft = (m) => (p) => `<div class="face ${side(p)} page">
       <div class="chap"><span>NO. ${pad(m.no)}</span><span>${esc(themeName[m.theme] || '').toUpperCase()}</span></div>
       ${m.sister ? '<div class="sister">SISTER\'S<br>PICK</div>' : ''}
@@ -80,12 +77,10 @@
       <div class="folio">${folio(p)}</div></div>`;
   const movieRight = (m) => (p) => `<div class="face ${side(p)} page lined"><div class="entry" data-id="${esc(m.id)}"></div><div class="folio">${folio(p)}</div>${curl(p)}</div>`;
 
-  groups.forEach((g) => {
-    if (pages.length % 2 === 1) add(filler);
-    pageOfTheme[g.id] = add((p) => `<div class="face ${side(p)} page divider"><h2>${esc(g.name)}</h2><p>${g.movies.length} films</p><div class="folio">${folio(p)}</div>${curl(p)}</div>`);
-    if (firstNumbered === Infinity) firstNumbered = pageOfTheme[g.id];
-    g.movies.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
-  });
+  // every movie is one spread: poster on the left page, diary entry on the right (theme stays on the page label)
+  if (pages.length % 2 === 0) add(filler);
+  firstNumbered = pages.length;
+  ordered.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
   if (pages.length % 2 === 0) add(filler);
   add(() => `<div class="face back backcover">THE END</div>`);
 
@@ -318,8 +313,8 @@
 
   document.getElementById('next').onclick = next;
   document.getElementById('prev').onclick = prev;
-  document.getElementById('toThemes').onclick = () => goPage(2);
-  document.getElementById('toContents').onclick = () => goPage(3);
+  const CONTENTS = 3;
+  document.getElementById('toContents').onclick = () => goPage(CONTENTS);
 
   addEventListener('keydown', (e) => {
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
@@ -341,7 +336,6 @@
   book.addEventListener('click', (e) => {
     if (swiped) { swiped = false; return; }
     const m = e.target.closest('[data-movie]'); if (m) { goPage(pageOfMovie[m.dataset.movie]); return; }
-    const t = e.target.closest('[data-theme]'); if (t) { goPage(pageOfTheme[t.dataset.theme]); return; }
     const dp = e.target.closest('.date-pick');
     if (dp) {
       const input = dp.parentElement.querySelector('.date-in');
