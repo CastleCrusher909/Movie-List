@@ -5,6 +5,8 @@ A page-flipping movie diary website for the family's 2027 movie list.
 - **Anyone with the link** can read and edit it: set the date watched and write notes. Changes save automatically and everyone sees them. Keep the link in the family.
 - **Recent activity** (top-right button) lists every change, with the device, a rough location, and an **Undo** button, so a surprise edit is easy to spot and reverse.
 
+**Live:** https://family-movie-diary.pages.dev. Pushing to GitHub does not update it; run `npm run deploy` to publish changes.
+
 It runs on **Cloudflare Pages** (free): static files in `public/`, a small API in `functions/`, and a **D1** database for watched dates and notes.
 
 ## Run it on your computer
