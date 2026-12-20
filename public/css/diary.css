@@ -150,6 +150,8 @@
   .ui button{background:none;border:1px solid rgba(217,177,95,.4);color:var(--gold);height:38px;min-width:38px;padding:0 14px;border-radius:40px;cursor:pointer;font:500 12px Inter;letter-spacing:.15em}
   .ui button.arrow{font-size:16px;padding:0;width:38px}
   .ui button:hover{background:rgba(217,177,95,.12)}
+  .ui button{transition:opacity .35s,visibility .35s}
+  .ui button.gone{opacity:0;visibility:hidden;pointer-events:none}
 
   /* ---------- live site additions ---------- */
   .stamp.big{mix-blend-mode:multiply;pointer-events:none}

@@ -280,6 +280,13 @@
     if (cur === N) view = 'L';
     book.classList.toggle('view-right', view === 'R');
     book.classList.toggle('view-left', view === 'L');
+    // no ‹ on the closed cover, no › on the back cover, and Contents only once the book is open
+    const page = view === 'R' ? 2 * cur : 2 * cur - 1;
+    const atStart = cur === 0;
+    const atEnd = single() ? page >= pages.length - 1 : cur === N;
+    document.getElementById('prev').classList.toggle('gone', atStart);
+    document.getElementById('next').classList.toggle('gone', atEnd);
+    document.getElementById('toContents').classList.toggle('gone', atStart);
   }
   function flip(l, forward) {
     l.classList.add('turning'); l.style.zIndex = 1000;
