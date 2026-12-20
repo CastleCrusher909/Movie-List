@@ -91,3 +91,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - ‹ › arrows and the keyboard ← → step through movies; on the List they follow the current filters.
   - Close (button, Esc, or clicking the blurred area) shrinks the pages back into the poster. "Open in the book" jumps to that page in the diary.
   - Phones: the two pages stack vertically and scroll, with the Close and Open in the book buttons pinned at the bottom.
+- 2026-12-20: Pop-forward background blur reduced from 14px to 7px (dim .55 → .5) so the List/Wall shows through more.

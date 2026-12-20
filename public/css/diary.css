@@ -361,7 +361,7 @@
   .peek{position:fixed;inset:0;z-index:40;display:grid;grid-template-rows:1fr auto;overflow-y:auto;overscroll-behavior:contain;
     background:rgba(10,6,5,0);backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:background .45s ease,backdrop-filter .45s ease,-webkit-backdrop-filter .45s ease}
   .peek[hidden]{display:none}
-  .peek.open{background:rgba(10,6,5,.55);backdrop-filter:blur(14px) saturate(.8);-webkit-backdrop-filter:blur(14px) saturate(.8)}
+  .peek.open{background:rgba(10,6,5,.5);backdrop-filter:blur(7px) saturate(.85);-webkit-backdrop-filter:blur(7px) saturate(.85)}
   .peek-stage{display:flex;align-items:center;justify-content:center;gap:clamp(10px,3vw,36px);padding:64px 16px 8px}
   .peek-spread{display:flex;color:var(--ink);border-radius:.5em;box-shadow:0 2.5em 6em rgba(0,0,0,.65),0 .6em 1.6em rgba(0,0,0,.4);will-change:transform}
   .ppage{position:relative;width:var(--pw);height:calc(var(--pw) / .71)}
