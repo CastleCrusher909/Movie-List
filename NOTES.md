@@ -34,6 +34,20 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Phone layout:** on screens narrower than 760px, or tall and narrow, the book shows one page at a time. Tap the right half to go forward and the left half to go back, or swipe.
 - **Movie data** is in `public/js/movies.js`, still a placeholder. Each movie needs a permanent `id`.
 
+## Other views (Wall and List)
+- **Switcher:** a pill in the top-left with **BOOK · WALL · LIST**. The address follows the view (`/`, `/#wall`, `/#list`), so a view can be bookmarked or sent as a link.
+- **Shared header:** title, a progress bar ("X watched · Y to go"), theme chips, an All / To watch / Watched toggle, search, and **✦ Pick tonight's movie**. Filters apply to both views.
+- **Wall:** a poster mosaic in 2–5 columns, depending on screen width.
+  - Columns are staggered and drift at different speeds as you scroll, inspired by the masonry site James liked.
+  - Posters fade up into view, and hovering lifts a poster and zooms its art.
+  - Watched posters get a red WATCHED stamp with the date. Sister's picks get a blue badge.
+  - Clicking a poster opens that movie in the book.
+- **List:** one bar per movie, grouped by theme with "x / 10 watched".
+  - Each bar shows the number, a small poster, the title and theme, a sister's pick badge, and the date watched in handwriting.
+  - A round ✓ button marks the movie watched today, or unmarks it. It's logged in Recent activity like any edit.
+  - Clicking a bar opens the movie in the book.
+- **Pick tonight's movie:** shuffles through unwatched movies (respecting the current filters), slows down, and lands with a gold glow. Then: **Spin again** or **Open in the diary**.
+
 ## Still planned
 - Real movies and themes, plus TMDB posters, meta and trailers (James will supply the list).
 - Go live: James runs the steps in README.md (Cloudflare login, D1 create, deploy).
@@ -63,3 +77,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Shifted the cover camera slightly right (`translateX(.35em)`) to center it optically. The lens side is visually light, so the exact geometric center looked left-heavy.
 - 2026-12-20: Built the real site: one admin login, watched dates and notes saved in D1, public read-only view, editing controls, and the one-page phone layout. Tested locally: API auth, validation and rate limiting; login in the browser; marking watched and notes persisting after logout and reload; phone navigation. Removed the mockups.
 - 2026-12-20: Removed accounts and login, so anyone with the link can edit. Added a Recent activity panel: device, rough location, time, and Undo for every change. The date is now picked by clicking the handwritten date. Tested in the API and the browser, desktop and phone. Made Movie-List its own git repo on GitHub.
+- 2026-12-20: Added the Wall (drifting poster mosaic) and List (one bar per movie) views, with a view switcher, filters, search, a progress bar and Pick tonight's movie. Tested on desktop and phone.

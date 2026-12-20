@@ -146,6 +146,7 @@
     const next = { ...prev, ...patch };
     state.entries[id] = next;
     if (rerender) renderEntry(id);
+    refreshBrowse();
     setStatus(id, 'Saving…');
     try {
       const r = await api(`/api/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ ...next, undoOf }) });
@@ -157,6 +158,7 @@
     } catch (err) {
       state.entries[id] = prev;
       if (rerender) renderEntry(id);
+      refreshBrowse();
       setStatus(id, err.message || 'Couldn’t save. Try again.', true);
       return false;
     }
@@ -293,6 +295,8 @@
 
   addEventListener('keydown', (e) => {
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
+    if (pickModal.classList.contains('open')) { if (e.key === 'Escape') closePick(); return; }
+    if (browsing()) return;
     if (e.target.closest && e.target.closest('input, textarea')) return;
     if (e.key === 'ArrowRight') next();
     if (e.key === 'ArrowLeft') prev();
@@ -347,11 +351,217 @@
   size(); zFix(); render(); renderAll();
   requestAnimationFrame(() => requestAnimationFrame(() => { book.style.transition = ''; }));
 
+  /* ---------- other views: poster wall + list ---------- */
+  const browse = document.getElementById('browse');
+  const wallEl = document.getElementById('wall');
+  const listEl = document.getElementById('list');
+  const noneEl = document.getElementById('none');
+  const qEl = document.getElementById('q');
+  const chipsEl = document.getElementById('themeChips');
+  const filters = { theme: 'all', status: 'all', q: '' };
+  let currentView = 'book';
+  const browsing = () => currentView !== 'book';
+  const isWatched = (m) => Boolean(entryOf(m.id).date);
+  const artOf = (m) => (m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx));
+  const shortDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  chipsEl.innerHTML = [{ id: 'all', name: 'All' }, ...themes]
+    .map((t) => `<button data-chip="${esc(t.id)}"${t.id === 'all' ? ' class="on"' : ''}>${esc(t.name)}</button>`).join('');
+
+  function matches(m) {
+    if (filters.theme !== 'all' && m.theme !== filters.theme) return false;
+    if (filters.status === 'todo' && isWatched(m)) return false;
+    if (filters.status === 'done' && !isWatched(m)) return false;
+    if (filters.q && !m.title.toLowerCase().includes(filters.q)) return false;
+    return true;
+  }
+
+  function renderProgress() {
+    const done = ordered.filter(isWatched).length;
+    document.getElementById('pBar').style.width = `${(done / ordered.length) * 100}%`;
+    document.getElementById('pText').innerHTML = `<b>${done}</b> watched · <b>${ordered.length - done}</b> to go`;
+  }
+
+  // Poster wall: staggered columns that drift at different speeds as you scroll.
+  const SPEEDS = [0, -0.07, 0.04, -0.1, 0.02, -0.05];
+  let cols = [];
+  function wallColumns() { return innerWidth < 560 ? 2 : innerWidth < 900 ? 3 : innerWidth < 1300 ? 4 : 5; }
+  function renderWall() {
+    const items = ordered.filter(matches);
+    const n = wallColumns();
+    const buckets = [...Array(n)].map(() => []);
+    items.forEach((m, i) => buckets[i % n].push(m));
+    wallEl.style.setProperty('--cols', n);
+    wallEl.innerHTML = buckets.map((b, c) => `<div class="col" data-col="${c}">${b.map((m) => {
+      const e = entryOf(m.id);
+      return `<button class="tile" data-open="${esc(m.id)}" aria-label="${esc(m.title)}">
+        <div class="art" style="background:${artOf(m)}"></div>
+        ${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}
+        ${m.sister ? '<div class="sis">SISTER\'S PICK</div>' : ''}
+        ${e.date ? `<div class="wstamp">WATCHED<small>${esc(shortDate(e.date))}</small></div>` : ''}
+        <div class="cap"><span class="no">${pad(m.no)}</span><span class="tt">${esc(m.title)}</span><span class="th">${esc(themeName[m.theme] || '')}</span></div>
+      </button>`;
+    }).join('')}</div>`).join('');
+    cols = [...wallEl.querySelectorAll('.col')];
+    drift();
+    reveal(wallEl.querySelectorAll('.tile'));
+  }
+  function drift() {
+    if (currentView !== 'wall' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const y = browse.scrollTop;
+    cols.forEach((c, i) => { c.style.transform = `translateY(${(y * SPEEDS[i % SPEEDS.length]).toFixed(1)}px)`; });
+  }
+  browse.addEventListener('scroll', () => requestAnimationFrame(drift), { passive: true });
+
+  // List: one bar per movie, grouped by theme.
+  function renderList() {
+    const html = groups.map((g) => {
+      const items = g.movies.filter(matches);
+      if (!items.length) return '';
+      const done = g.movies.filter(isWatched).length;
+      return `<section class="lgroup"><h3><span>${esc(g.name)}</span><small>${done} / ${g.movies.length} watched</small></h3>
+        ${items.map((m) => {
+          const e = entryOf(m.id);
+          return `<div class="lrow${e.date ? ' done' : ''}" data-open="${esc(m.id)}" tabindex="0">
+            <span class="no">${pad(m.no)}</span>
+            <div class="thumb" style="background:${artOf(m)}"></div>
+            <div class="info"><div class="tt">${esc(m.title)}${m.sister ? '<span class="sis">SISTER\'S PICK</span>' : ''}</div>
+              <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}</div>
+              <div class="when-sm hand">${e.date ? esc(fmtDate(e.date)) : ''}</div></div>
+            <div class="when hand">${e.date ? esc(fmtDate(e.date)) : '<span class="dash">not yet</span>'}</div>
+            <button class="chk${e.date ? ' on' : ''}" data-toggle="${esc(m.id)}" title="${e.date ? 'Unmark' : 'Mark watched today'}" aria-label="${e.date ? `Unmark ${esc(m.title)}` : `Mark ${esc(m.title)} watched today`}">✓</button>
+          </div>`;
+        }).join('')}</section>`;
+    }).join('');
+    listEl.innerHTML = html;
+    reveal(listEl.querySelectorAll('.lrow'));
+  }
+
+  // fade/rise items in as they scroll into view
+  const io = 'IntersectionObserver' in window
+    ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { const t = en.target; t.classList.add('in'); io.unobserve(t); setTimeout(() => { t.style.transitionDelay = ''; }, 1100); } }), { root: browse, rootMargin: '0px 0px -5% 0px' })
+    : null;
+  function reveal(nodes) {
+    nodes.forEach((el, i) => {
+      if (!io) { el.classList.add('in'); return; }
+      el.style.transitionDelay = `${Math.min(i % 8, 7) * 45}ms`;
+      io.observe(el);
+    });
+  }
+
+  function refreshBrowse() {
+    if (!browsing()) return;
+    renderProgress();
+    if (currentView === 'wall') renderWall(); else renderList();
+    noneEl.hidden = ordered.some(matches);
+  }
+
+  function setView(v, { push = true } = {}) {
+    if (!['book', 'wall', 'list'].includes(v)) v = 'book';
+    currentView = v;
+    document.body.classList.toggle('browsing', v !== 'book');
+    browse.hidden = v === 'book';
+    wallEl.hidden = v !== 'wall';
+    listEl.hidden = v !== 'list';
+    document.getElementById('bTitle').textContent = v === 'wall' ? 'The poster wall' : 'The list';
+    document.querySelectorAll('.views button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+    if (push) history.replaceState(null, '', v === 'book' ? location.pathname : `#${v}`);
+    if (v !== 'book') { browse.scrollTop = 0; refreshBrowse(); }
+  }
+  document.querySelector('.views').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
+  });
+
+  function openInBook(id) {
+    setView('book');
+    setTimeout(() => goPage(pageOfMovie[id]), 60);
+  }
+
+  chipsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-chip]'); if (!b) return;
+    filters.theme = b.dataset.chip;
+    chipsEl.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    refreshBrowse();
+  });
+  document.getElementById('statusSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-status]'); if (!b) return;
+    filters.status = b.dataset.status;
+    e.currentTarget.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    refreshBrowse();
+  });
+  let qTimer;
+  qEl.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { filters.q = qEl.value.trim().toLowerCase(); refreshBrowse(); }, 120); });
+
+  browse.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-toggle]');
+    if (t) {
+      e.stopPropagation();
+      const id = t.dataset.toggle;
+      save(id, { date: entryOf(id).date ? null : todayISO(), note: entryOf(id).note });
+      return;
+    }
+    const o = e.target.closest('[data-open]'); if (o) openInBook(o.dataset.open);
+  });
+  browse.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const o = e.target.closest('.lrow[data-open]'); if (o && e.target === o) openInBook(o.dataset.open);
+  });
+
+  let lastCols = wallColumns();
+  addEventListener('resize', () => { if (currentView === 'wall' && wallColumns() !== lastCols) { lastCols = wallColumns(); renderWall(); } });
+
+  /* ---------- pick tonight's movie ---------- */
+  const pickModal = document.getElementById('pickModal');
+  const pPoster = document.getElementById('pPoster');
+  let pickTimer = null, picked = null;
+  function showPickFrame(m) {
+    pPoster.querySelector('.art').style.background = artOf(m);
+    pPoster.querySelector('.pt').textContent = m.poster ? '' : m.title;
+    document.getElementById('pTitle').textContent = m.title;
+    document.getElementById('pMeta').textContent = themeName[m.theme] || '';
+  }
+  function spin() {
+    let pool = ordered.filter((m) => !isWatched(m) && matches(m));
+    if (!pool.length) pool = ordered.filter((m) => !isWatched(m));
+    clearTimeout(pickTimer);
+    pickModal.classList.add('open');
+    pickModal.classList.remove('landed');
+    if (!pool.length) {
+      picked = null;
+      pPoster.querySelector('.art').style.background = 'linear-gradient(140deg,#3a1d12,#120b09)';
+      pPoster.querySelector('.pt').textContent = '';
+      document.getElementById('pTitle').textContent = 'You watched them all!';
+      document.getElementById('pMeta').textContent = 'Time for next year’s list.';
+      pickModal.classList.add('landed');
+      return;
+    }
+    const final = pool[Math.floor(Math.random() * pool.length)];
+    const steps = 20;
+    let k = 0;
+    const tick = () => {
+      const m = k < steps - 1 ? pool[Math.floor(Math.random() * pool.length)] : final;
+      showPickFrame(m);
+      pPoster.classList.remove('bump'); void pPoster.offsetWidth; pPoster.classList.add('bump');
+      k += 1;
+      if (k < steps) pickTimer = setTimeout(tick, 40 + k * k * 0.7);
+      else { picked = final; pickModal.classList.add('landed'); }
+    };
+    tick();
+  }
+  const closePick = () => { clearTimeout(pickTimer); pickModal.classList.remove('open'); };
+  document.getElementById('pickBtn').onclick = spin;
+  document.getElementById('pAgain').onclick = spin;
+  document.getElementById('pOpen').onclick = () => { if (picked) { const id = picked.id; closePick(); openInBook(id); } else closePick(); };
+  pickModal.addEventListener('click', (e) => { if (e.target === pickModal) closePick(); });
+
+  setView(location.hash.slice(1) || 'book', { push: false });
+  addEventListener('hashchange', () => setView(location.hash.slice(1) || 'book', { push: false }));
+
   /* ---------- load saved data ---------- */
   (async () => {
     try {
       const r = await api('/api/entries');
-      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); }
+      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); refreshBrowse(); }
     } catch { /* offline / static preview: show the book without saved data */ }
   })();
 })();

@@ -12,9 +12,31 @@
 </head>
 <body>
 
+<nav class="views" aria-label="How to view the diary">
+  <button data-view="book" class="on">BOOK</button><button data-view="wall">WALL</button><button data-view="list">LIST</button>
+</nav>
 <div class="auth">
-  <button id="activityBtn">RECENT ACTIVITY</button>
+  <button id="activityBtn"><span class="long">RECENT </span>ACTIVITY</button>
 </div>
+
+<section class="browse" id="browse" hidden>
+  <header class="bhead">
+    <div class="kicker">THE FAMILY MOVIE DIARY</div>
+    <h1 id="bTitle">All the films</h1>
+    <div class="progress"><div class="pbar"><span id="pBar"></span></div><div class="ptext" id="pText"></div></div>
+    <div class="controls">
+      <div class="chips" id="themeChips"></div>
+      <div class="ctl-right">
+        <div class="seg" id="statusSeg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
+        <input type="search" id="q" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+        <button class="pick" id="pickBtn">✦ Pick tonight&rsquo;s movie</button>
+      </div>
+    </div>
+  </header>
+  <div id="wall" class="wall"></div>
+  <div id="list" class="list"></div>
+  <p class="none" id="none" hidden>No movies match.</p>
+</section>
 
 <div class="scene" id="scene">
   <div class="book closed" id="book">
@@ -36,6 +58,16 @@
     <p>Every change to the diary, newest first. Undo puts a movie back the way it was before that change.</p>
     <ul class="act-list" id="activityList"></ul>
     <div class="actions"><button type="button" id="activityClose">Close</button></div>
+  </div>
+</div>
+
+<div class="modal" id="pickModal" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <div class="pickcard">
+    <div class="kicker">TONIGHT&rsquo;S FEATURE</div>
+    <div class="pposter" id="pPoster"><div class="art"></div><div class="pt"></div></div>
+    <h2 id="pTitle"></h2>
+    <p id="pMeta"></p>
+    <div class="actions"><button type="button" id="pAgain">Spin again</button><button type="button" class="primary" id="pOpen">Open in the diary</button></div>
   </div>
 </div>
 
