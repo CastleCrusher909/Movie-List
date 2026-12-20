@@ -424,9 +424,34 @@
     wallEl.style.setProperty('--gap', `${gap}px`);
     const tileW = (Math.min(innerWidth, 1600) - 2 * (innerWidth < 641 ? 14 : 96) - gap * (n - 1)) / n;
     wallEl.style.fontSize = `${Math.max(7, tileW / 11)}px`;
-    wallEl.innerHTML = buckets.map((b, c) => `<div class="col" data-col="${c}">${b.map((m) =>
-      `<button class="tile${isWatched(m) ? ' done' : ''}" data-open="${esc(m.id)}" aria-label="${esc(m.title)}">${tileInner(m)}</button>`).join('')}</div>`).join('');
-    cols = [...wallEl.querySelectorAll('.col')];
+    // Reuse the poster elements that already exist (zooming just moves them into new columns),
+    // so nothing has to be rebuilt or repainted.
+    const existing = {};
+    wallEl.querySelectorAll('.tile').forEach((t) => { existing[t.dataset.open] = t; });
+    const makeTile = (m) => {
+      const t = document.createElement('button');
+      t.className = `tile${isWatched(m) ? ' done' : ''}`;
+      t.dataset.open = m.id;
+      t.setAttribute('aria-label', m.title);
+      t._html = tileInner(m);
+      t.innerHTML = t._html;
+      return t;
+    };
+    cols = buckets.map((b, c) => {
+      const col = document.createElement('div');
+      col.className = 'col';
+      col.dataset.col = c;
+      b.forEach((m) => {
+        const t = existing[m.id];
+        if (!t) { col.appendChild(makeTile(m)); return; }
+        const html = tileInner(m);                       // keep reused posters in sync (watched state)
+        if (t._html !== html) { t.innerHTML = html; t._html = html; }
+        t.classList.toggle('done', isWatched(m));
+        col.appendChild(t);
+      });
+      return col;
+    });
+    wallEl.replaceChildren(...cols);
     drift();
     if (animate) reveal(wallEl.querySelectorAll('.tile'));
     else wallEl.querySelectorAll('.tile').forEach((t) => t.classList.add('in'));
@@ -441,30 +466,32 @@
     const H = innerHeight;
     const before = {};
     wallEl.querySelectorAll('.tile').forEach((t) => {
-      const r = t.getBoundingClientRect();
-      if (r.bottom > -H * 0.2 && r.top < H * 1.2) before[t.dataset.open] = r;
+      t.getAnimations().forEach((a) => a.cancel());
+      before[t.dataset.open] = t.getBoundingClientRect();
     });
+    // remember where the poster in the middle of the screen is, and keep it there
+    const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.tile');
+    const midTop = mid ? before[mid.dataset.open].top : 0;
     wallCols = n;
     localStorage.setItem('wallCols', String(n));
     renderWall({ animate: false });
-    wallPane.scrollTop = ratio * (wallPane.scrollHeight - wallPane.clientHeight);
+    if (mid) wallPane.scrollTop += mid.getBoundingClientRect().top - midTop;
+    else wallPane.scrollTop = ratio * (wallPane.scrollHeight - wallPane.clientHeight);
     drift();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
     const ease = 'cubic-bezier(.2,.75,.2,1)';
-    wallEl.querySelectorAll('.tile').forEach((t, i) => {
+    // every poster glides from where it was to where it is now (also ones coming in from off screen)
+    wallEl.querySelectorAll('.tile').forEach((t) => {
       const r = t.getBoundingClientRect();
-      if (r.bottom < -H * 0.2 || r.top > H * 1.2) return;            // off screen: skip
       const b = before[t.dataset.open];
-      if (b) {
-        const k = b.width / r.width;
-        t.animate([
-          { transformOrigin: '0 0', transform: `translate(${b.left - r.left}px, ${b.top - r.top}px) scale(${k})` },
-          { transformOrigin: '0 0', transform: 'none' },
-        ], { duration: 650, easing: ease });
-      } else {
-        t.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }],
-          { duration: 500, delay: 120 + (i % 6) * 30, easing: ease, fill: 'backwards' });
-      }
+      const onScreenNow = r.bottom > -H * 0.3 && r.top < H * 1.3;
+      const onScreenBefore = b && b.bottom > -H * 0.3 && b.top < H * 1.3;
+      if (!b || (!onScreenNow && !onScreenBefore)) return;
+      const k = b.width / r.width;
+      t.animate([
+        { transformOrigin: '0 0', transform: `translate(${b.left - r.left}px, ${b.top - r.top}px) scale(${k})` },
+        { transformOrigin: '0 0', transform: 'none' },
+      ], { duration: 700, easing: ease });
     });
   }
   document.getElementById('zIn').onclick = () => zoomBy(1);
@@ -535,7 +562,7 @@
       c.classList.toggle('on', w); c.title = w ? 'Unmark' : 'Mark watched'; c.setAttribute('aria-pressed', String(w));
     }
     const tile = wallEl.querySelector(`.tile[data-open="${CSS.escape(id)}"]`);
-    if (tile) { tile.classList.toggle('done', w); tile.innerHTML = tileInner(m); }
+    if (tile) { tile.classList.toggle('done', w); tile._html = tileInner(m); tile.innerHTML = tile._html; }
     renderProgress();
   }
 

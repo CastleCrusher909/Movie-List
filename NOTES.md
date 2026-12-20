@@ -85,3 +85,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: The flash continued after the depth fix. Real cause: the gold-foil shimmer (an animated background-position on clipped text) made Chrome repaint the cover every frame, so during slides or refresh the cover sometimes wasn't painted in time and the Themes page underneath showed through.
   - Fix 1: the shimmer is gone; the foil is now static.
   - Fix 2: only the top page of each stack is drawn (`.leaf.hide` = visibility:hidden). Pages next to a turning page are kept visible during the flip. Nothing sits under the cover anymore.
+- 2026-12-20: James confirmed the cover flash is fixed, and the book feels smoother without the shimmer. Wall zoom no longer rebuilds the posters: the same poster elements move into the new columns, and every poster on screen before or after glides there, with none fading in from blank. The poster in the middle of the screen stays put while zooming.
