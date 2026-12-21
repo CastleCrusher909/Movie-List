@@ -42,7 +42,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - **Link preview:** Open Graph/Twitter tags in index.html with `public/og.jpg` (1200×630, the closed cover rendered with headless Chrome).
   - The TMDB key is in `.dev.vars` (git-ignored) and is also a Cloudflare Pages production secret (`TMDB_KEY`) for the watch lookup. The TMDB + JustWatch attribution line is on the back cover.
 - **Contents search & filters** (James, 2026-12-21): only on the first Contents page, never on movie pages. Search, All / To watch / Watched, and a theme dropdown, styled in ink on the paper. Matches fill page 1 first; later Contents pages say "No more matches" while filtering. Separate from the List/Wall filters.
-- **Contents** spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
+- **Contents** has no page-number column (James, 2026-12-21); each row is number, title, checkbox. It spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
 
 ## Other views: List ← Book → Wall
 - **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims. The book is dimmed with an overlay, never by fading or scaling it, because that made its 3D pages flash white. The fixed buttons have no blur, so they don't redraw every frame.

@@ -60,7 +60,7 @@
   let tocPages = Math.ceil(ordered.length / PER_TOC);
   if (tocPages % 2 === 0) tocPages += 1;
   const perPage = Math.ceil(ordered.length / tocPages);
-  const tocLi = (m, done = false) => `<li data-movie="${esc(m.id)}"${done ? ' class="done"' : ''}><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`;
+  const tocLi = (m, done = false) => `<li data-movie="${esc(m.id)}"${done ? ' class="done"' : ''}><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="box"></span></li>`;
   // search + filters live only on the first Contents page (never on the movie pages)
   const tocBar = () => `<div class="fbar toc-bar" data-scope="toc">
       <input type="search" placeholder="Search titles" aria-label="Search the contents" autocomplete="off">

@@ -128,7 +128,6 @@
   .themes li:hover .t{color:var(--burg)}
   .toc li{cursor:pointer}
   .toc li:hover .t{color:var(--burg);text-decoration-color:var(--burg)}
-  .toc li .pg{font-size:.9em;color:var(--ink-soft);width:1.8em;text-align:right}
 
   .filler{display:grid;place-items:center}
   .filler svg{width:3em;opacity:.12}
@@ -175,7 +174,6 @@
   .toc li .box{pointer-events:none}
   .toc.two{columns:2;column-gap:1.3em;font-size:.5em}
   .toc.two li{break-inside:avoid;gap:.4em;padding:.26em 0}
-  .toc.two li .pg{width:1.6em}
   .tocpage{display:flex;flex-direction:column;padding-bottom:2.6em}
   .tocpage h2.sec{flex:0 0 auto}
   .tocpage h2.sec em{font-style:italic;font-weight:300;font-size:.6em;margin-left:.3em}
