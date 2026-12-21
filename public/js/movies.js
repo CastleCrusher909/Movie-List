@@ -1,4 +1,4 @@
-// The movie list: 79 films (James's picks, then Kate's, then later additions). The site shows them alphabetically. Data from TMDB, fetched 2026-12-21.
+// The movie list: 78 films (James's picks, then Kate's). The site shows them alphabetically. Data from TMDB, fetched 2026-12-21.
 // Rules:
 //  - Each movie needs a unique, permanent `id`. Saved dates and notes are tied to the id,
 //    so don't change an id after you start logging. Order here doesn't matter: the site sorts by title.
@@ -716,15 +716,6 @@ window.DIARY = {
       director: "Quentin Tarantino",
       cast: ["John Travolta","Samuel L. Jackson","Uma Thurman"],
       summary: "A burger-loving hit man, his philosophical partner, a drug-addled gangster's moll and a washed-up boxer converge in this sprawling, comedic crime caper. Their adventures unfurl in three stories that ingeniously trip back and forth in time.",
-    },
-    {
-      id: "leon-the-professional", title: "Léon: The Professional", theme: "crime", pick: "james", tmdb: 101,
-      meta: "1994 · 1h 51m · ★ 8.3/10",
-      poster: "https://image.tmdb.org/t/p/w500/bxB2q91nKYp8JNzqE7t7TWBVupB.jpg",
-      trailer: "https://www.youtube.com/watch?v=DD-6bmOY__g",
-      director: "Luc Besson",
-      cast: ["Jean Reno","Natalie Portman","Gary Oldman"],
-      summary: "Léon, the top hit man in New York, has earned a rep as an effective \"cleaner\". But when his next-door neighbors are wiped out by a loose-cannon DEA agent, he becomes the unwilling custodian of 12-year-old Mathilda. Before long, Mathilda's thoughts turn to revenge, and she considers following in Léon's footsteps.",
     },
   ],
 };

@@ -58,7 +58,7 @@
   const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
   // Merry Christmas | Contents, then the movie spreads. Contents takes an odd number of pages
   // (1, 3, ...) so the first movie's poster page still lands on a left-hand page.
-  const PER_TOC = 27;
+  const PER_TOC = 26;
   let tocPages = Math.ceil(ordered.length / PER_TOC);
   if (tocPages % 2 === 0) tocPages += 1;
   const perPage = Math.ceil(ordered.length / tocPages);
