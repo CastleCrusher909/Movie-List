@@ -71,16 +71,45 @@
     add((p) => `<div class="face ${side(p)} page tocpage"><h2 class="sec">Contents${k ? ' <em>cont.</em>' : ''}</h2>${k ? '' : tocBar()}<ul class="toc">${ordered.slice(k * perPage, (k + 1) * perPage).map((m) => tocLi(m)).join('')}</ul><div class="folio">${k + 1} of ${tocPages}</div>${curl(p)}</div>`);
   }
 
+  /* where to watch (US), looked up live via /api/watch and filled in as answers arrive */
+  const watchInfo = {};   // tmdb id -> { link, stream, rent, buy }
+  function watchHtml(tid) {
+    const w = watchInfo[tid];
+    if (!w) return '';
+    const [label, list] = w.stream.length ? ['STREAM', w.stream] : w.rent.length ? ['RENT', w.rent] : w.buy.length ? ['BUY', w.buy] : ['', []];
+    if (!list.length) return '';
+    const href = w.link ? encodeURI(w.link) : '';
+    const logos = list.slice(0, 3).map((p) => (p.logo
+      ? `<img src="${encodeURI(p.logo)}" alt="${esc(p.name)}" title="${esc(p.name)}" loading="lazy">`
+      : `<span class="wname">${esc(p.name)}</span>`)).join('');
+    return `<a class="wlink" ${href ? `href="${href}" target="_blank" rel="noopener"` : ''} title="${esc(list.map((p) => p.name).join(', '))}"><span class="wk type">${label}</span>${logos}</a>`;
+  }
+  const fillWatch = (tid) => document.querySelectorAll(`.watch[data-watch="${tid}"]`).forEach((el) => { el.innerHTML = watchHtml(tid); });
+  async function loadWatch(list) {
+    const queue = list.filter((m) => m.tmdb && !(m.tmdb in watchInfo));
+    const worker = async () => {
+      while (queue.length) {
+        const m = queue.shift();
+        try {
+          const r = await fetch(`/api/watch/${m.tmdb}`);
+          if (r.ok) { watchInfo[m.tmdb] = await r.json(); fillWatch(m.tmdb); }
+        } catch { /* offline: leave it blank */ }
+      }
+    };
+    await Promise.all([...Array(4)].map(worker));
+  }
+
   const credits = (m) => `${m.director ? `<div class="cr"><span class="k">DIRECTED BY</span>${esc(m.director)}</div>` : ''}${m.cast && m.cast.length ? `<div class="cr"><span class="k">STARRING</span>${m.cast.map(esc).join(', ')}</div>` : ''}`;
   const movieLeft = (m) => (p) => `<div class="face ${side(p)} page mpage">
       <div class="chap"><span>NO. ${pad(m.no)}</span><span>${esc(themeName[m.theme] || '').toUpperCase()}</span></div>
       <div class="mtop">
         <div class="poster-lg"><div class="art" style="background:${m.poster ? `center/cover url('${encodeURI(m.poster)}')` : placeholderArt(m.idx)}"></div>${m.poster ? '' : `<div class="pt">${esc(m.title)}</div>`}<span class="tape a"></span><span class="tape b"></span></div>
         <div class="minfo">
-          <div><div class="mtitle">${esc(m.title)}</div>
+          <div><div class="mtitle${m.title.length > 20 ? ' long' : ''}">${esc(m.title)}</div>
           <div class="mmeta type">${esc(m.meta || '')}</div></div>
           ${credits(m)}
-          ${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}
+          <div class="mact">${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : '<button class="trailer type" disabled>▶ TRAILER</button>'}
+          <div class="watch" data-watch="${esc(String(m.tmdb || ''))}">${watchHtml(m.tmdb)}</div></div>
         </div>
       </div>
       ${m.summary ? `<p class="summary">${esc(m.summary)}</p>` : ''}
@@ -91,7 +120,7 @@
   firstNumbered = pages.length;
   ordered.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
   if (pages.length % 2 === 0) add(filler);
-  add(() => `<div class="face back backcover">THE END<div class="credit">Movie data &amp; posters from TMDB. This site uses the TMDB API but is not endorsed or certified by TMDB.</div></div>`);
+  add(() => `<div class="face back backcover">THE END<div class="credit">Movie data &amp; posters from TMDB. Streaming info from JustWatch. This site uses the TMDB API but is not endorsed or certified by TMDB.</div></div>`);
 
   /* ---------- build leaves ---------- */
   const els = [];
@@ -892,5 +921,6 @@
       const r = await api('/api/entries');
       if (r.ok) { state.entries = r.data.entries || {}; renderAll(); renderBrowse(); if (tocFiltered()) renderToc(); }
     } catch { /* offline / static preview: show the book without saved data */ }
+    loadWatch(ordered);
   })();
 })();

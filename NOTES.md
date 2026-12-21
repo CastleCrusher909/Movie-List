@@ -38,7 +38,9 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
   - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
   - **Trailer popup:** ▶ TRAILER plays the YouTube trailer (youtube-nocookie embed, autoplay) in a popup over the page, from the book or the Wall/List pop-forward pages. Close with ×, Esc or by clicking outside; closing removes the video so it stops. A "Watch on YouTube" link sits under it in case one won't embed (all 78 checked embeddable on 2026-12-21).
-  - The TMDB key is in `.dev.vars` (git-ignored). The TMDB attribution line is on the back cover.
+  - **Where to watch** (James, 2026-12-21): next to ▶ TRAILER, a tiny STREAM / RENT / BUY label plus up to 3 service logos (US), linking to the TMDB watch page. Looked up live through `GET /api/watch/:tmdbId` (functions/api/watch/[id].js), which calls TMDB watch/providers, merges plan variants into one service, drops add-on "channels", and caches each answer at Cloudflare for 12 h. The page loads all 78 in the background, 4 at a time. Titles over 20 characters are set a bit smaller so the info column fits.
+  - **Link preview:** Open Graph/Twitter tags in index.html with `public/og.jpg` (1200×630, the closed cover rendered with headless Chrome).
+  - The TMDB key is in `.dev.vars` (git-ignored) and is also a Cloudflare Pages production secret (`TMDB_KEY`) for the watch lookup. The TMDB + JustWatch attribution line is on the back cover.
 - **Contents search & filters** (James, 2026-12-21): only on the first Contents page, never on movie pages. Search, All / To watch / Watched, and a theme dropdown, styled in ink on the paper. Matches fill page 1 first; later Contents pages say "No more matches" while filtering. Separate from the List/Wall filters.
 - **Contents** spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
 
@@ -116,3 +118,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-21: Trailers play in a popup over the page instead of opening YouTube in a new tab.
 - 2026-12-21: Opens on the book the first time, then on each device's last view. Added search/filters to the Wall (shared with the List) and to the first Contents page.
 - 2026-12-21: Wall defaults to 9 across (desktop). Added the first-visit "Check out the wall!" note.
+- 2026-12-21: Link preview card for texting the link. Where-to-watch logos on every movie page.

@@ -4,8 +4,26 @@
     {
       "name": "site",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 8788
+    },
+    {
+      "name": "site-alt",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "pages",
+        "dev",
+        "public",
+        "--port",
+        "8790",
+        "--ip",
+        "127.0.0.1"
+      ],
+      "port": 8790
     }
   ]
 }
