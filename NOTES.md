@@ -32,7 +32,13 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - Notes are shown as plain text, so they can't inject HTML.
 - **Right page:** the date is handwritten on the "Date watched" line; click it to pick a date. Below it are notes on the ruled lines (autosaves), a "✓ Watched today" / "Unmark" button, and the WATCHED stamp.
 - **Phone layout:** on screens narrower than 760px, or tall and narrow, the book shows one page at a time. Tap the right half to go forward and the left half to go back, or swipe.
-- **Movie data** is in `public/js/movies.js`, still a placeholder. Each movie needs a permanent `id`.
+- **Movie data** is in `public/js/movies.js`: 78 real films (James's 44, then Kate's 34), pulled from TMDB on 2026-12-21 and baked into the file (the site makes no TMDB calls). Ids are title slugs (e.g. `pulp-fiction`) and must not change once logging starts.
+  - **Order:** the book, List and Wall follow the order of `movies.js`, not themes (James, 2026-12-21). He may reorder later; reordering is safe.
+  - **Themes are labels only:** Drama, Crime, Thrillers, Comedy & Romance, Action & Adventure, Sci-Fi, War. Claude assigned them; James can change any.
+  - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
+  - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
+  - The TMDB key is in `.dev.vars` (git-ignored). The TMDB attribution line is on the back cover.
+- **Contents** now spans three pages (26 movies each, odd page count so posters stay on left pages).
 
 ## Other views: List ← Book → Wall
 - **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims. The book is dimmed with an overlay, never by fading or scaling it, because that made its 3D pages flash white. The fixed buttons have no blur, so they don't redraw every frame.
@@ -49,7 +55,6 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Removed (James, 2026-12-20):** the picker, the theme chips, and the section grouping in the List.
 
 ## Still planned
-- Real movies and themes, plus TMDB posters, meta and trailers (James will supply the list).
 - Go live: James runs the steps in README.md (Cloudflare login, D1 create, deploy).
 
 ## Open questions
@@ -104,3 +109,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: The Watched today/Unmark button now sits inside one ruled row. It is slimmer, and pinned from the top to the row between the lines at 29.4em and 31em: ruled lines fall at .6em + 1.6em*k.
 - 2026-12-20: The button now reads "Watched today?" with no checkmark. Its row is pinned at exactly 29.4em, between the ruled lines. The earlier 29.27em came from measuring on screen, where the 3D page depth scales the page by about 0.4%, so always measure with offsetTop, not getBoundingClientRect.
 - 2026-12-20: Suggestions. SUGGEST button (a round + on phones) opens a panel: anyone types a movie title, Add puts it in a shared list (newest first), and duplicates are refused regardless of case. ✕ removes one after a confirm. Adding and removing are logged in Recent activity, with no Undo. Table `suggestions` (schema.sql); API: GET/POST /api/suggestions, DELETE /api/suggestions/:id. James adds the good ones by asking Claude, who reads them with `curl https://family-movie-diary.pages.dev/api/suggestions`.
+- 2026-12-21: Loaded the real 78-movie list from TMDB (posters, year, runtime, audience score, director, cast, summary, trailer). Book follows list order; contents split over three pages; TMDB credit on the back cover. Old placeholder ids (m01–m50) are gone, so the two test entries on the live site no longer show.

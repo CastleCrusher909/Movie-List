@@ -34,8 +34,8 @@
     </g></svg>`;
 
   /* ---------- data ---------- */
-  const groups = themes.map((t) => ({ ...t, movies: movies.filter((m) => m.theme === t.id) }));
-  const ordered = groups.flatMap((g) => g.movies);
+  // the book follows the order of movies.js; the theme is only a label
+  const ordered = movies.slice();
   ordered.forEach((m, i) => { m.no = i + 1; m.idx = i; });
   const themeName = Object.fromEntries(themes.map((t) => [t.id, t.name]));
   const state = { entries: {}, activity: [] };
@@ -54,11 +54,18 @@
   add(() => `<div class="face back endpaper"><div class="bookplate"><div class="hand" style="font-size:2.4em">Merry Christmas!</div></div></div>`);
 
   const filler = (p) => `<div class="face ${side(p)} page filler">${camera('camera-ink')}</div>`;
-  // Merry Christmas | Contents (every movie, two columns on one page), then the movie spreads
-  add((p) => {
-    const li = ordered.map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
-    return `<div class="face ${side(p)} page"><h2 class="sec">Contents</h2><ul class="toc two">${li}</ul>${curl(p)}</div>`;
-  });
+  // Merry Christmas | Contents, then the movie spreads. Contents takes an odd number of pages
+  // (1, 3, ...) so the first movie's poster page still lands on a left-hand page.
+  const PER_TOC = 26;
+  let tocPages = Math.ceil(ordered.length / PER_TOC);
+  if (tocPages % 2 === 0) tocPages += 1;
+  const perPage = Math.ceil(ordered.length / tocPages);
+  for (let k = 0; k < tocPages; k++) {
+    add((p) => {
+      const li = ordered.slice(k * perPage, (k + 1) * perPage).map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
+      return `<div class="face ${side(p)} page"><h2 class="sec${k ? ' cont' : ''}">Contents</h2><ul class="toc">${li}</ul>${curl(p)}</div>`;
+    });
+  }
 
   const credits = (m) => `${m.director ? `<div class="cr"><span class="k">DIRECTED BY</span>${esc(m.director)}</div>` : ''}${m.cast && m.cast.length ? `<div class="cr"><span class="k">STARRING</span>${m.cast.map(esc).join(', ')}</div>` : ''}`;
   const movieLeft = (m) => (p) => `<div class="face ${side(p)} page mpage">
@@ -80,7 +87,7 @@
   firstNumbered = pages.length;
   ordered.forEach((m) => { pageOfMovie[m.id] = add(movieLeft(m)); add(movieRight(m)); });
   if (pages.length % 2 === 0) add(filler);
-  add(() => `<div class="face back backcover">THE END</div>`);
+  add(() => `<div class="face back backcover">THE END<div class="credit">Movie data &amp; posters from TMDB. This site uses the TMDB API but is not endorsed or certified by TMDB.</div></div>`);
 
   /* ---------- build leaves ---------- */
   const els = [];

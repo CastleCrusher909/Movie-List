@@ -176,6 +176,8 @@
   .toc.two{columns:2;column-gap:1.3em;font-size:.5em}
   .toc.two li{break-inside:avoid;gap:.4em;padding:.26em 0}
   .toc.two li .pg{width:1.6em}
+  h2.sec.cont{visibility:hidden}
+  .backcover .credit{position:absolute;left:0;right:0;bottom:2.2em;text-align:center;font:400 .3em Inter,sans-serif;letter-spacing:.08em;opacity:.55;padding:0 3em}
 
   /* recent activity */
   .auth{position:fixed;top:14px;right:16px;z-index:20;display:flex;gap:10px;align-items:center}
