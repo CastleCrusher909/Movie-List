@@ -341,6 +341,7 @@
   function zFix() { els.forEach((l, i) => { if (!l.classList.contains('turning')) l.style.zIndex = i < cur ? i + 1 : N - i + 1; }); vis(); }
   function render() {
     book.classList.toggle('closed', cur === 0);
+    document.body.classList.toggle('on-cover', cur === 0);
     book.classList.toggle('ended', cur === N);
     if (cur === 0) view = 'R';
     if (cur === N) view = 'L';
@@ -705,6 +706,12 @@
   /* switching views: List | Book | Wall sit side by side and the track glides between them */
   const edgeL = document.getElementById('edgeL'), edgeR = document.getElementById('edgeR');
   const LABEL = { list: 'LIST', book: 'BOOK', wall: 'WALL' };
+  // "Check out the wall!" note: only until this device has opened the Wall once
+  const wallSeen = () => { try { return localStorage.getItem('wallSeen') === '1' || localStorage.getItem('view') === 'wall'; } catch { return true; } };
+  function markWallSeen() {
+    try { localStorage.setItem('wallSeen', '1'); } catch {}
+    document.body.classList.remove('hint-wall');
+  }
   function setView(v, { push = true, animate = true } = {}) {
     if (!ORDER.includes(v)) v = 'book';
     const i = ORDER.indexOf(v);
@@ -723,6 +730,7 @@
     if (right) { document.getElementById('edgeRl').textContent = LABEL[right]; edgeR.dataset.go = right; }
     if (push) history.replaceState(null, '', v === 'book' ? location.pathname : `#${v}`);
     try { localStorage.setItem('view', v); } catch {}
+    if (v === 'wall') markWallSeen();
   }
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
@@ -874,6 +882,8 @@
   renderBrowse();
   // first visit opens on the book; after that each device comes back to the view it used last
   setView(location.hash.slice(1) || localStorage.getItem('view') || 'book', { push: !location.hash, animate: false });
+  // fade the note in after the cover has had a moment on its own
+  if (!wallSeen()) setTimeout(() => { if (!wallSeen()) document.body.classList.add('hint-wall'); }, 3000);
   addEventListener('hashchange', () => setView(location.hash.slice(1) || 'book', { push: false }));
 
   /* ---------- load saved data ---------- */

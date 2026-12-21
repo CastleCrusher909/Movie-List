@@ -462,3 +462,20 @@
   .sug-when{font-size:12px;color:var(--ink-soft);white-space:nowrap}
   .sug-x{background:none;border:0;color:var(--ink-soft);font-size:13px;cursor:pointer;padding:2px 4px;border-radius:4px}
   .sug-x:hover{color:var(--red);background:rgba(176,42,42,.08)}
+
+  /* first-visit "Check out the wall!" note (shown only on the closed cover in the book view) */
+  .wall-hint{position:fixed;z-index:21;color:#e7c06e;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
+  body.hint-wall.on-cover:not(.browsing) .wall-hint{opacity:1;visibility:visible;transition:opacity .9s ease}
+  .wall-hint .txt{font-family:Caveat,cursive;line-height:.95;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .wall-hint .wh-wide{position:fixed;right:46px;top:calc(50% - 150px);display:flex;flex-direction:column;align-items:flex-end;animation:hintBob 2.4s ease-in-out infinite}
+  .wall-hint .wh-wide .txt{font-size:30px;text-align:right;transform:rotate(-6deg)}
+  .wall-hint .wh-wide .arr{width:32px;height:48px;margin-right:10px}
+  .wall-hint .wh-phone{display:none;position:fixed;left:128px;top:46px;align-items:flex-end;gap:4px;animation:hintBob 2.4s ease-in-out infinite}
+  .wall-hint .wh-phone .txt{font-size:26px;transform:rotate(-3deg);margin-bottom:-6px}
+  .wall-hint .wh-phone .arr{width:28px;height:32px}
+  @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+  /* laptops and up: beside the WALL button. Phones: under the top bar, pointing at the WALL tab.
+     Tablet-size screens have no clear spot (the cover fills the gaps), so the note is skipped there. */
+  @media (max-width:999px){ .wall-hint{display:none} }
+  @media (max-width:640px){ .wall-hint{display:block} .wall-hint .wh-wide{display:none} .wall-hint .wh-phone{display:flex} }
+  @media (prefers-reduced-motion:reduce){ .wall-hint .wh-wide,.wall-hint .wh-phone{animation:none} }

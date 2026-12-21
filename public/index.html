@@ -23,6 +23,11 @@
 </div>
 
 <button class="edge left" id="edgeL"><span class="chev">‹</span><span class="lbl" id="edgeLl">LIST</span></button>
+<!-- first-visit nudge toward the Wall: fades in on the closed cover, gone for good once the Wall is opened -->
+<div class="wall-hint" id="wallHint" aria-hidden="true">
+  <div class="wh-wide"><span class="txt">Check out<br>the wall!</span><svg viewBox="0 0 40 60" class="arr"><path d="M6 4 C 30 10, 34 30, 24 52" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16 45 L24 54 L31 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="wh-phone"><svg viewBox="0 0 40 44" class="arr"><path d="M30 40 C 30 22, 22 12, 10 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M19 4 L9 5 L13 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="txt">Check out the wall!</span></div>
+</div>
 <button class="edge right" id="edgeR"><span class="lbl" id="edgeRl">WALL</span><span class="chev">›</span></button>
 
 <div class="zoom" id="zoom" hidden>
