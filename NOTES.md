@@ -122,11 +122,12 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-21: Wiped all test data from the live database (entries, activity, suggestions) before sharing. Phones no longer show the edge view-switch buttons (they looked like page-turn arrows); the top pill switches views there.
 - 2026-12-21: Phones: labeled ‹ LIST and WALL › buttons beside OPEN on the cover; the wall note now points at WALL ›.
 
-## Movie polls (added 2026-12-21)
-- **VOTE** button in the top bar opens the polls. Anyone can start one: give it a name, add 2–20 movies from our list or any other movie (searched on TMDB through `/api/search`, or just typed), then text the link (`/?poll=abcd2345`).
-- Voting: tap movies in order (1st, 2nd, …), rank as many as you like, type your name. Same name = replaces that person's ballot (a different device asks first). `i` on a movie shows its details; list movies get the trailer and where-to-watch, other movies get poster, year, summary and where-to-watch.
-- Results are ranked choice (instant runoff), shown round by round, plus everyone's ballots. A device sees results after it votes; closed polls always show results. Last-place ties are broken by overall ranking points (a 1st counts most); if still tied, they all go out; if that would empty the race, it's a tie. Counting code: `src/irv.js`.
-- The creator's device keeps a token (localStorage `pollOwner:<id>`) to close, reopen or delete the poll. Another device can't.
-- Tables `polls` and `poll_votes` (schema.sql). Polls don't appear in Recent activity.
-- 2026-12-21: Movie polls with ranked-choice voting.
-
+## Movie polls (added 2026-12-21, reworked the same evening)
+- **VOTE** button in the top bar opens the polls. The host starts one: a name, 2–20 movies from our list or any other movie (TMDB search through `/api/search`, or just typed), and how many movies everyone must rank (default: all of them). Then they text the link (`/?poll=abcd2345`).
+- Voting: tap movies in order until you have exactly that many, name optional. One vote per device (random key in localStorage `voterKey`), no changing it, and a name can't be used twice in a poll. `i` on a movie shows its details.
+- Results stay hidden from everyone (the server doesn't send them) until the host taps **End voting & reveal results**, which also closes voting for good. Then the rounds play as an animation, one at a time: bars fill, the knocked-out movie turns red and drops away, and it ends on the winner card. Replay and "Everyone's ballots" are below.
+- **Save as video**: draws the same playback onto a 1080×1350 canvas and encodes it frame by frame with WebCodecs + `public/js/vendor/mp4-muxer.mjs` (MIT, v5.2.2), about 2 seconds. Browsers without WebCodecs fall back to recording it in real time. Posters for the video come through `/api/img` because TMDB's image server blocks drawing them into a canvas.
+- Counting: instant runoff in `src/irv.js`. Last-place ties are broken by overall ranking points (a 1st counts most); if still tied they all go out; if that would empty the race, it's a tie.
+- The host's device keeps a token (localStorage `pollOwner:<id>`) to reveal or delete. Tables `polls` and `poll_votes`; columns added later are in `migrations/`.
+- Suggest now searches TMDB too: pick a match (stored with year and poster) or just suggest the typed title. Movies already on our list can't be suggested.
+- 2026-12-21: Movie polls with ranked-choice voting. Same day: rank count set by the host, optional names, one final vote per device, results hidden until revealed, animated results, save as video, movie search in Suggest.

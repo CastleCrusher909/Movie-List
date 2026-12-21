@@ -13,7 +13,7 @@ export async function onRequestGet({ env }) {
   return json({ polls: results });
 }
 
-// Anyone with the link: start a poll. The creator's device keeps ownerToken to close/reopen/delete it.
+// Anyone with the link: start a poll. The host's device keeps ownerToken to reveal the results or delete it.
 export async function onRequestPost({ request, env }) {
   if (!isOwnWrite(request)) return json({ error: 'Bad request.' }, 400);
   let body;
@@ -22,13 +22,15 @@ export async function onRequestPost({ request, env }) {
   if (!title) return json({ error: 'Give the poll a name.' }, 400);
   const { options, error } = cleanOptions(body?.options);
   if (error) return json({ error }, 400);
+  const rankCount = Number(body?.rankCount);
+  if (!Number.isInteger(rankCount) || rankCount < 1 || rankCount > options.length) return json({ error: 'Pick how many movies everyone ranks.' }, 400);
   const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM polls').first();
   if ((count?.n || 0) >= MAX_POLLS) return json({ error: 'Too many polls. Delete some old ones first.' }, 400);
 
   const id = newId();
   const ownerToken = newId(24);
   const now = new Date().toISOString();
-  await env.DB.prepare('INSERT INTO polls (id, title, options, owner_token, who, at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, title, JSON.stringify(options), ownerToken, who(request), now).run();
-  return json({ poll: { id, title, options, closedAt: null, at: now }, ownerToken }, 201);
+  await env.DB.prepare('INSERT INTO polls (id, title, options, owner_token, rank_count, who, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, title, JSON.stringify(options), ownerToken, rankCount, who(request), now).run();
+  return json({ poll: { id, title, options, rankCount, closedAt: null, at: now }, votes: 0, voters: [], voted: false, ownerToken }, 201);
 }

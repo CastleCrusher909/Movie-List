@@ -106,11 +106,12 @@
 <div class="modal" id="suggestModal" role="dialog" aria-modal="true" aria-labelledby="sugTitle">
   <div class="card act sug">
     <h2 id="sugTitle">Suggest a movie</h2>
-    <p>Think we should watch something? Add it here and it might make the list.</p>
+    <p>Think we should watch something? Search for it and it might make the list.</p>
     <form id="sugForm" class="sug-form" autocomplete="off">
-      <input id="sugInput" type="text" maxlength="120" placeholder="Movie title" aria-label="Movie title">
+      <input id="sugInput" type="text" maxlength="120" placeholder="Search for a movie" aria-label="Movie title">
       <button type="submit" class="primary">Add</button>
     </form>
+    <ul class="p-results sug-results" id="sugResults" hidden></ul>
     <div class="sug-msg" id="sugMsg" role="status"></div>
     <ul class="act-list sug-list" id="sugList"></ul>
     <div class="actions"><button type="button" id="sugClose">Close</button></div>

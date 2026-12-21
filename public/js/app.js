@@ -294,17 +294,50 @@
     }
   });
 
-  /* ---------- suggestions: anyone adds a movie title; James picks which go in the diary ---------- */
+  /* ---------- shared: search TMDB for any movie (suggestions and polls) ---------- */
+  const movieOf = Object.fromEntries(ordered.map((m) => [m.id, m]));
+  const listByTmdb = Object.fromEntries(ordered.filter((m) => m.tmdb).map((m) => [m.tmdb, m]));
+  const posterUrl = (p, size = 'w185') => (p ? `https://image.tmdb.org/t/p/${size}${p}` : '');
+  const thumb = (info) => `<span class="p-thumb" style="${info.poster ? `background-image:url('${encodeURI(info.poster)}')` : ''}">${info.poster ? '' : esc((info.title || '?').slice(0, 1))}</span>`;
+  const searchCache = {};  // query -> Promise of TMDB results
+  const searchTmdb = (q) => {
+    q = q.trim().toLowerCase();
+    if (!searchCache[q]) {
+      searchCache[q] = fetch(`/api/search?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : { results: [] })).then((d) => d.results || [])
+        .catch(() => { delete searchCache[q]; return []; });
+    }
+    return searchCache[q];
+  };
+  // a search box that waits for typing to pause, and only shows the answer for the latest query
+  function liveSearch(onResults) {
+    let timer = 0;
+    let seq = 0;
+    return (q) => {
+      clearTimeout(timer);
+      const mine = ++seq;
+      if (q.trim().length < 2) { onResults(q, null); return; }
+      onResults(q, undefined);  // searching…
+      timer = setTimeout(async () => {
+        const hits = await searchTmdb(q);
+        if (mine === seq) onResults(q, hits);
+      }, 300);
+    };
+  }
+
+  /* ---------- suggestions: anyone suggests a movie; James picks which go in the diary ---------- */
   const sugModal = document.getElementById('suggestModal');
   const sugList = document.getElementById('sugList');
   const sugInput = document.getElementById('sugInput');
   const sugMsg = document.getElementById('sugMsg');
+  const sugResults = document.getElementById('sugResults');
   let suggestions = null;
+  let sugHits = [];
   function renderSuggestions() {
     if (!suggestions) { sugList.innerHTML = '<li class="empty-act">Loading…</li>'; return; }
     if (!suggestions.length) { sugList.innerHTML = '<li class="empty-act">No suggestions yet. Be the first!</li>'; return; }
     sugList.innerHTML = suggestions.map((s) => `<li>
-        <div class="sug-row"><span class="sug-t">${esc(s.title)}</span>
+        <div class="sug-row">${thumb({ title: s.title, poster: posterUrl(s.poster, 'w92') })}<span class="sug-t">${esc(s.title)}${s.year ? ` <em>${esc(s.year)}</em>` : ''}</span>
           <span class="sug-when">${esc(ago(s.at))}</span>
           <button class="sug-x" data-remove="${s.id}" aria-label="Remove ${esc(s.title)}" title="Remove">✕</button></div>
       </li>`).join('');
@@ -316,26 +349,53 @@
     renderSuggestions();
   }
   const say = (t, err = false) => { sugMsg.textContent = t; sugMsg.classList.toggle('err', err); };
-  const openSuggest = () => { say(''); sugModal.classList.add('open'); renderSuggestions(); loadSuggestions(); setTimeout(() => sugInput.focus(), 50); };
+  const sugSearch = liveSearch((q, hits) => {
+    sugResults.hidden = hits === null;
+    if (hits === null) { sugHits = []; sugResults.innerHTML = ''; return; }
+    if (hits === undefined) { sugHits = []; sugResults.innerHTML = '<li class="p-empty">Searching…</li>'; return; }
+    sugHits = hits;
+    const typed = q.trim().replace(/\s+/g, ' ');
+    sugResults.innerHTML = hits.map((h, i) => {
+      const onList = listByTmdb[h.tmdb];
+      return `<li><button type="button" class="p-res ${onList ? 'added' : ''}" data-sug="${i}" ${onList ? 'disabled' : ''}>${thumb({ title: h.title, poster: posterUrl(h.poster, 'w92') })}
+        <span class="p-rt">${esc(h.title)}${h.year ? ` <em>${esc(h.year)}</em>` : ''}${onList ? ' <span class="p-tag">already on our list</span>' : ''}</span>
+        <span class="p-plus">${onList ? '✓' : '+'}</span></button></li>`;
+    }).join('') + `<li><button type="button" class="p-res typed" data-sug="typed"><span class="p-thumb">“</span><span class="p-rt">Just suggest “${esc(typed)}”</span><span class="p-plus">+</span></button></li>`;
+  });
+  const openSuggest = () => {
+    say(''); sugInput.value = ''; sugSearch('');
+    sugModal.classList.add('open'); renderSuggestions(); loadSuggestions(); setTimeout(() => sugInput.focus(), 50);
+  };
   const closeSuggest = () => sugModal.classList.remove('open');
-  document.getElementById('suggestBtn').onclick = openSuggest;
-  document.getElementById('sugClose').onclick = closeSuggest;
-  document.getElementById('sugForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const title = sugInput.value.replace(/\s+/g, ' ').trim();
+  async function addSuggestion(pick, btn) {
+    const title = (pick.title || '').replace(/\s+/g, ' ').trim();
     if (!title) { say('Type a movie title first.', true); return; }
-    const btn = e.target.querySelector('button'); btn.disabled = true;
-    const r = await api('/api/suggestions', { method: 'POST', body: JSON.stringify({ title }) });
-    btn.disabled = false;
+    if (pick.tmdb && listByTmdb[pick.tmdb]) { say(`${title} is already on our list.`, true); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/suggestions', { method: 'POST', body: JSON.stringify(pick) });
+    if (btn) btn.disabled = false;
     if (!r.ok) { say(r.data.error || 'Couldn’t add that. Try again.', true); return; }
-    sugInput.value = '';
+    sugInput.value = ''; sugSearch('');
     say(`Added “${title}”. Thanks!`);
     suggestions = [r.data.suggestion, ...(suggestions || [])];
     renderSuggestions();
     activityStale = true;
+  }
+  document.getElementById('suggestBtn').onclick = openSuggest;
+  document.getElementById('sugClose').onclick = closeSuggest;
+  sugInput.addEventListener('input', () => { say(''); sugSearch(sugInput.value); });
+  document.getElementById('sugForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    addSuggestion({ title: sugInput.value }, e.target.querySelector('button'));
   });
   sugModal.addEventListener('click', async (e) => {
     if (e.target === sugModal) { closeSuggest(); return; }
+    const pick = e.target.closest('[data-sug]');
+    if (pick) {
+      const h = pick.dataset.sug === 'typed' ? { title: sugInput.value } : sugHits[Number(pick.dataset.sug)];
+      if (h) addSuggestion(h.tmdb ? { title: h.title, tmdb: h.tmdb, year: h.year, poster: h.poster } : { title: h.title }, pick);
+      return;
+    }
     const x = e.target.closest('[data-remove]');
     if (!x) return;
     const s = suggestions.find((v) => v.id === Number(x.dataset.remove));
@@ -348,39 +408,44 @@
     activityStale = true;
   });
 
-  /* ---------- polls: ranked-choice votes on what to watch. Anyone starts one and texts the link around ---------- */
+  /* ---------- polls: ranked-choice votes on what to watch ----------
+     The host starts one, picks how many movies everyone ranks, and texts the link around.
+     One vote per device, no changing it, names optional. Results stay hidden until the host reveals them,
+     then play back round by round. */
   const pollModal = document.getElementById('pollModal');
   const pollCard = document.getElementById('pollCard');
-  const movieOf = Object.fromEntries(ordered.map((m) => [m.id, m]));
-  const listByTmdb = Object.fromEntries(ordered.filter((m) => m.tmdb).map((m) => [m.tmdb, m]));
   const pollLink = (id) => `${location.origin}/?poll=${id}`;
   const store = {
     get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
   };
+  const randomKey = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+  const voterKey = () => { let k = store.get('voterKey'); if (!/^[a-z0-9]{16,40}$/.test(k)) { k = randomKey(24); store.set('voterKey', k); } return k; };
+  const ownerKey = (id) => store.get(`pollOwner:${id}`);
   const yearOf = (m) => (m.meta || '').slice(0, 4);
-  const posterUrl = (p, size = 'w185') => (p ? `https://image.tmdb.org/t/p/${size}${p}` : '');
   // everything we know about a poll option, whether it's on our list or not
   function optInfo(o) {
     const m = o.movieId && movieOf[o.movieId];
     if (m) return { ...m, year: yearOf(m), onList: true };
     return { title: o.title, poster: posterUrl(o.poster, 'w342'), year: o.year || '', meta: o.year || '', summary: o.summary || '', tmdb: o.tmdb, onList: false };
   }
-  const thumb = (info) => `<span class="p-thumb" style="${info.poster ? `background-image:url('${encodeURI(info.poster)}')` : ''}">${info.poster ? '' : esc(info.title.slice(0, 1))}</span>`;
   const pollDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-  let poll = null;        // { poll, ballots, result } for the open poll
+  let poll = null;        // the open poll, as the server shows it
   let ranking = [];       // option ids in the order this person tapped them
-  let draft = null;       // the poll being made: { title, options: [...], tab, q }
-  let pollBack = null;    // what Back does on the info screen
-  const show = (html) => { pollCard.innerHTML = html; pollCard.scrollTop = 0; };
+  let draft = null;       // the poll being made: { title, options, rank, tab, q }
+  let playRun = 0;        // bumps to stop a results animation when the screen changes
+  const show = (html) => { playRun++; pollCard.innerHTML = html; pollCard.scrollTop = 0; };
   const pmsg = (t, err = true) => { const el = pollCard.querySelector('.p-msg'); if (el) { el.textContent = t; el.classList.toggle('err', err); } };
+  const pollApi = (path, opts = {}) => api(path, { ...opts, headers: { 'X-Voter': voterKey(), ...(opts.headers || {}) } });
 
   function openPolls(id) {
     pollModal.classList.add('open');
     if (id) openPoll(id); else showPollList();
   }
   function closePolls() {
+    playRun++;
     pollModal.classList.remove('open');
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   }
@@ -397,15 +462,15 @@
     if (!ul) return;
     if (!r.ok) { ul.innerHTML = '<li class="empty-act">Couldn’t load the polls. Try again.</li>'; return; }
     const polls = r.data.polls || [];
-    ul.innerHTML = polls.length ? polls.map((p) => `<li><button type="button" class="p-row" data-open="${esc(p.id)}">
+    ul.innerHTML = polls.length ? polls.map((p) => `<li><button type="button" class="p-row" data-poll="${esc(p.id)}">
         <span class="p-rt">${esc(p.title)}</span>
-        <span class="p-rm"><span class="p-state ${p.closedAt ? 'closed' : ''}">${p.closedAt ? 'Closed' : 'Open'}</span> ${p.movies} movies · ${p.votes} ${p.votes === 1 ? 'vote' : 'votes'} · ${esc(pollDate(p.at))}</span>
+        <span class="p-rm"><span class="p-state ${p.closedAt ? 'closed' : ''}">${p.closedAt ? 'Results in' : 'Voting'}</span> ${plural(p.movies, 'movie')} · ${plural(p.votes, 'vote')} · ${esc(pollDate(p.at))}</span>
       </button></li>`).join('') : '<li class="empty-act">No polls yet. Start the first one!</li>';
   }
 
   // ----- making a poll -----
   function showCreate() {
-    if (!draft) draft = { title: '', options: [], tab: 'list', q: '' };
+    if (!draft) draft = { title: '', options: [], rank: 0, tab: 'list', q: '' };
     show(`<h2>Start a poll</h2>
       <input class="p-in" id="pTitle" maxlength="80" placeholder="Poll name, like “Friday movie night”" value="${esc(draft.title)}" aria-label="Poll name">
       <div class="p-picked"></div>
@@ -422,15 +487,19 @@
   }
   const keyOf = (o) => (o.movieId ? `m:${o.movieId}` : o.tmdb ? `t:${o.tmdb}` : `n:${o.title.toLowerCase()}`);
   const inDraft = (o) => draft.options.some((x) => keyOf(x) === keyOf(o));
+  // everyone ranks every movie by default, until the host picks a smaller number
+  const clampRank = () => { const n = draft.options.length || 1; draft.rank = Math.max(1, Math.min(draft.rankSet ? draft.rank : n, n)); };
   function renderPicked() {
     const el = pollCard.querySelector('.p-picked');
     if (!el) return;
     const n = draft.options.length;
-    el.innerHTML = `<div class="p-h">In this poll <span>(${n})</span></div>${n ? `<ul class="p-chips">${draft.options.map((o, i) => `<li>${thumb(optInfo(o))}<span>${esc(o.title)}</span><button type="button" data-unpick="${i}" aria-label="Take ${esc(o.title)} out">✕</button></li>`).join('')}</ul>` : '<div class="p-none">No movies yet. Add some below.</div>'}`;
+    clampRank();
+    el.innerHTML = `<div class="p-h">In this poll <span>(${n})</span></div>${n ? `<ul class="p-chips">${draft.options.map((o, i) => `<li>${thumb(optInfo(o))}<span>${esc(o.title)}</span><button type="button" data-unpick="${i}" aria-label="Take ${esc(o.title)} out">✕</button></li>`).join('')}</ul>` : '<div class="p-none">No movies yet. Add some below.</div>'}
+      ${n >= 2 ? `<div class="p-rankset"><span>Everyone ranks their top</span>
+        <span class="p-step"><button type="button" data-rankstep="-1" ${draft.rank <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button><b>${draft.rank}</b><button type="button" data-rankstep="1" ${draft.rank >= n ? 'disabled' : ''} aria-label="More">+</button></span>
+        <span>of ${n}</span></div>` : ''}`;
   }
-  let searchTimer = 0;
-  let searchSeq = 0;
-  const searchHits = {};  // query -> TMDB results
+  let shown = [];  // options offered in the results list right now
   function resultRow(o, idx) {
     const info = optInfo(o);
     const added = inDraft(o);
@@ -438,7 +507,7 @@
       <span class="p-rt">${esc(info.title)}${info.year ? ` <em>${esc(info.year)}</em>` : ''}${info.onList && draft.tab === 'other' ? ' <span class="p-tag">on our list</span>' : ''}</span>
       <span class="p-plus">${added ? '✓' : '+'}</span></button></li>`;
   }
-  let shown = [];  // options offered in the results list right now
+  let otherHits = null;  // TMDB results for the "Any other movie" tab (null: nothing typed, undefined: searching)
   function renderResults() {
     const ul = pollCard.querySelector('.p-results');
     if (!ul) return;
@@ -449,40 +518,26 @@
       return;
     }
     if (q.length < 2) { shown = []; ul.innerHTML = '<li class="p-empty">Type a title to search every movie.</li>'; return; }
-    const hits = searchHits[q];
+    if (otherHits === undefined) { shown = []; ul.innerHTML = '<li class="p-empty">Searching…</li>'; return; }
     const typed = { title: draft.q.trim().replace(/\s+/g, ' ') };
-    if (!hits) { shown = [typed]; ul.innerHTML = '<li class="p-empty">Searching…</li>'; return; }
-    shown = hits.map((h) => (listByTmdb[h.tmdb] ? { movieId: listByTmdb[h.tmdb].id, title: listByTmdb[h.tmdb].title } : h));
+    shown = (otherHits || []).map((h) => (listByTmdb[h.tmdb] ? { movieId: listByTmdb[h.tmdb].id, title: listByTmdb[h.tmdb].title } : h));
     shown.push(typed);
     ul.innerHTML = shown.slice(0, -1).map(resultRow).join('')
       + `<li><button type="button" class="p-res typed ${inDraft(typed) ? 'added' : ''}" data-pick="${shown.length - 1}"><span class="p-thumb">“</span><span class="p-rt">Just add “${esc(typed.title)}”</span><span class="p-plus">${inDraft(typed) ? '✓' : '+'}</span></button></li>`;
   }
-  function searchOther() {
-    clearTimeout(searchTimer);
-    const q = draft.q.trim().toLowerCase();
-    renderResults();
-    if (q.length < 2 || searchHits[q]) return;
-    const seq = ++searchSeq;
-    searchTimer = setTimeout(async () => {
-      try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-        const d = r.ok ? await r.json() : { results: [] };
-        searchHits[q] = d.results || [];
-      } catch { searchHits[q] = []; }
-      if (seq === searchSeq) renderResults();
-    }, 350);
-  }
+  const pollSearch = liveSearch((q, hits) => { if (draft && draft.tab === 'other' && q === draft.q) { otherHits = hits; renderResults(); } });
   async function createPoll(btn) {
     draft.title = (pollCard.querySelector('#pTitle')?.value || '').trim();
     if (!draft.title) { pmsg('Give the poll a name first.'); pollCard.querySelector('#pTitle').focus(); return; }
     if (draft.options.length < 2) { pmsg('Add at least 2 movies.'); return; }
+    clampRank();
     btn.disabled = true;
-    const r = await api('/api/polls', { method: 'POST', body: JSON.stringify({ title: draft.title, options: draft.options }) });
+    const r = await api('/api/polls', { method: 'POST', body: JSON.stringify({ title: draft.title, options: draft.options, rankCount: draft.rank }) });
     btn.disabled = false;
     if (!r.ok) { pmsg(r.data.error || 'Couldn’t make the poll. Try again.'); return; }
     store.set(`pollOwner:${r.data.poll.id}`, r.data.ownerToken);
     draft = null;
-    poll = { poll: r.data.poll, ballots: [], result: { rounds: [], winner: null, tie: null } };
+    poll = r.data;
     showShare(true);
   }
 
@@ -490,36 +545,48 @@
   function showShare(fresh = false) {
     const url = pollLink(poll.poll.id);
     show(`<h2>${fresh ? 'Poll ready!' : 'Share this poll'}</h2>
-      <p>Text this link to everyone who’s voting. They’ll rank the movies, and ranked choice picks the winner.</p>
+      <p>Text this link to everyone who’s voting. Each person ranks their top ${poll.poll.rankCount || 'picks'}. The results stay hidden until you reveal them.</p>
       <div class="p-link"><input readonly value="${esc(url)}" aria-label="Poll link"><button type="button" data-act="copy">Copy</button></div>
       ${navigator.share ? '<button type="button" class="p-new" data-act="share">Share…</button>' : ''}
       <div class="p-msg" role="status"></div>
-      <div class="actions"><button type="button" data-act="back-poll">Back</button><button type="button" class="primary" data-act="vote">${fresh ? 'Vote now' : 'Go to the poll'}</button></div>`);
+      <div class="actions"><button type="button" class="primary" data-act="to-poll">${fresh ? 'Go vote' : 'Back to the poll'}</button></div>`);
   }
 
-  // ----- one poll: vote or see results -----
+  // ----- one poll -----
   async function openPoll(id) {
     show('<h2>Loading…</h2><div class="actions"><button type="button" data-act="close">Close</button></div>');
-    const r = await api(`/api/polls/${encodeURIComponent(id)}`);
+    const r = await pollApi(`/api/polls/${encodeURIComponent(id)}`);
     if (!r.ok) {
       show(`<h2>Poll not found</h2><p>This poll may have been deleted. Check the link, or see the other polls.</p>
         <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" class="primary" data-act="close">Close</button></div>`);
       return;
     }
     poll = r.data;
-    const mine = store.get(`pollVoted:${id}`);
-    const myBallot = mine && poll.ballots.find((b) => b.name.toLowerCase() === mine.toLowerCase());
-    if (poll.poll.closedAt || myBallot) showResults(); else showVote();
+    routePoll();
   }
-  const isOwnerOf = (id) => !!store.get(`pollOwner:${id}`);
-  const kicker = () => `<div class="p-kick">${poll.poll.closedAt ? 'CLOSED' : 'OPEN'} POLL · ${poll.poll.options.length} MOVIES · ${poll.ballots.length} ${poll.ballots.length === 1 ? 'VOTE' : 'VOTES'}</div>`;
+  function routePoll() {
+    ranking = [];
+    if (poll.poll.closedAt) showResults(true);
+    else if (poll.voted) showWaiting();
+    else showVote();
+  }
+  const need = () => poll.poll.rankCount || poll.poll.options.length;
+  const kicker = () => `<div class="p-kick">${poll.poll.closedAt ? 'RESULTS' : 'VOTING OPEN'} · ${plural(poll.poll.options.length, 'MOVIE', 'MOVIES')} · ${plural(poll.votes, 'VOTE', 'VOTES')}</div>`;
+  const hostBar = () => (ownerKey(poll.poll.id) && !poll.poll.closedAt ? `<div class="p-owner"><span>You’re the host. When everyone’s voted, reveal the results.</span>
+      <button type="button" class="primary" data-act="reveal">End voting & reveal results</button><button type="button" class="danger" data-act="delete">Delete poll</button></div>`
+    : ownerKey(poll.poll.id) ? '<div class="p-owner"><span>You’re the host.</span><button type="button" class="danger" data-act="delete">Delete poll</button></div>' : '');
+  function votersLine() {
+    if (!poll.votes) return 'Nobody has voted yet.';
+    const named = poll.voters.filter(Boolean);
+    const anon = poll.votes - named.length;
+    const who = [...named.map(esc), ...(anon ? [`${anon} without a name`] : [])];
+    return `Voted so far: ${who.join(', ')}.`;
+  }
 
   function showVote() {
-    const mine = store.get(`pollVoted:${poll.poll.id}`);
-    const prev = mine && poll.ballots.find((b) => b.name.toLowerCase() === mine.toLowerCase());
-    if (prev && !ranking.length) ranking = prev.ranking.slice();
+    const n = need();
     show(`${kicker()}<h2>${esc(poll.poll.title)}</h2>
-      <p>Tap the movies in the order you’d want to watch them, favorite first. Rank as many as you like. Tap <b>i</b> to read about one.</p>
+      <p>Pick your top ${n === 1 ? 'movie' : n}${n > 1 ? ', favorite first. Tap them in order' : ''}. Tap <b>i</b> to read about a movie. Votes are final.</p>
       <ul class="p-opts">${poll.poll.options.map((o) => {
         const info = optInfo(o);
         return `<li><button type="button" class="p-opt" data-rank="${esc(o.id)}">
@@ -528,41 +595,59 @@
           </button><button type="button" class="p-info" data-info="${esc(o.id)}" aria-label="About ${esc(info.title)}">i</button></li>`;
       }).join('')}</ul>
       <div class="p-order"></div>
-      <div class="p-namerow"><input class="p-in" id="pName" maxlength="30" placeholder="Your name" value="${esc(mine || store.get('pollName'))}" aria-label="Your name"></div>
+      <div class="p-namerow"><input class="p-in" id="pName" maxlength="30" placeholder="Your name (optional)" value="${esc(store.get('pollName'))}" aria-label="Your name, optional"></div>
       <div class="p-msg" role="status"></div>
-      <div class="actions"><button type="button" data-act="list">All polls</button>${poll.ballots.length && mine ? '<button type="button" data-act="results">Results</button>' : ''}<button type="button" class="primary" data-act="cast">${prev ? 'Update vote' : 'Vote'}</button></div>`);
+      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button><button type="button" class="primary" data-act="cast">Vote</button></div>
+      ${hostBar()}`);
     renderRanking();
   }
   function renderRanking() {
+    const n = need();
     pollCard.querySelectorAll('.p-opt').forEach((b) => {
       const i = ranking.indexOf(b.dataset.rank);
       b.classList.toggle('ranked', i >= 0);
+      b.classList.toggle('dim', i < 0 && ranking.length >= n);
       b.querySelector('.p-badge').textContent = i >= 0 ? String(i + 1) : '';
     });
     const el = pollCard.querySelector('.p-order');
-    if (!el) return;
-    const t = (id) => optInfo(poll.poll.options.find((o) => o.id === id)).title;
-    el.innerHTML = ranking.length
-      ? `<span class="p-h">Your order</span> ${ranking.map((id, i) => `<span class="p-o"><b>${i + 1}</b> ${esc(t(id))}</span>`).join('')} <button type="button" class="p-clear" data-act="clear">Clear</button>`
-      : '<span class="p-h">Your order</span> <span class="p-none">Nothing ranked yet.</span>';
+    if (el) {
+      const t = (id) => optInfo(poll.poll.options.find((o) => o.id === id)).title;
+      el.innerHTML = `<span class="p-h">Your top ${n} <span>(${ranking.length} of ${n})</span></span> ${ranking.length
+        ? `${ranking.map((id, i) => `<span class="p-o"><b>${i + 1}</b> ${esc(t(id))}</span>`).join('')} <button type="button" class="p-clear" data-act="clear">Clear</button>`
+        : '<span class="p-none">Tap a movie to start.</span>'}`;
+    }
+    const cast = pollCard.querySelector('[data-act="cast"]');
+    if (cast) cast.classList.toggle('waiting', ranking.length !== n);
   }
   async function castVote(btn) {
+    const n = need();
+    if (ranking.length !== n) { pmsg(`Pick ${n - ranking.length} more ${n - ranking.length === 1 ? 'movie' : 'movies'} first.`); return; }
     const name = (pollCard.querySelector('#pName')?.value || '').replace(/\s+/g, ' ').trim();
-    if (!ranking.length) { pmsg('Tap at least one movie to rank it.'); return; }
-    if (!name) { pmsg('Type your name so everyone knows who voted.'); pollCard.querySelector('#pName').focus(); return; }
-    const mine = store.get(`pollVoted:${poll.poll.id}`);
-    const taken = poll.ballots.find((b) => b.name.toLowerCase() === name.toLowerCase());
-    if (taken && (!mine || mine.toLowerCase() !== name.toLowerCase())
-        && !confirm(`${taken.name} already voted in this poll. Replace ${taken.name}’s vote with this one?`)) return;
     btn.disabled = true;
-    const r = await api(`/api/polls/${poll.poll.id}`, { method: 'POST', body: JSON.stringify({ name, ranking }) });
+    const r = await pollApi(`/api/polls/${poll.poll.id}`, { method: 'POST', body: JSON.stringify({ voter: voterKey(), name, ranking }) });
     btn.disabled = false;
-    if (!r.ok) { pmsg(r.data.error || 'Couldn’t save your vote. Try again.'); return; }
-    store.set('pollName', name);
-    store.set(`pollVoted:${poll.poll.id}`, name);
+    if (!r.ok) {
+      pmsg(r.data.error || 'Couldn’t save your vote. Try again.');
+      if (r.status === 409 && /already voted in/.test(r.data.error || '')) setTimeout(() => openPoll(poll.poll.id), 1500);
+      return;
+    }
+    if (name) store.set('pollName', name);
     poll = r.data;
     ranking = [];
-    showResults(true);
+    showWaiting(true);
+  }
+
+  // after voting, until the host reveals the results
+  function showWaiting(justVoted = false) {
+    show(`${kicker()}<h2>${esc(poll.poll.title)}</h2>
+      <div class="p-wait">
+        <div class="p-wk">${justVoted ? 'YOUR VOTE IS IN' : 'YOU’VE VOTED'}</div>
+        <p>The results stay secret until the host reveals them. Check back here, or wait for the host to tell you.</p>
+        <p class="p-voters">${votersLine()}</p>
+      </div>
+      <div class="p-msg" role="status"></div>
+      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button><button type="button" class="primary" data-act="refresh">Check for results</button></div>
+      ${hostBar()}`);
   }
 
   function showInfo(optId) {
@@ -586,53 +671,361 @@
     if (m.tmdb) loadWatch([{ tmdb: m.tmdb }]);
   }
 
-  // ----- results -----
-  function showResults(justVoted = false) {
+  // ----- results: played back one round at a time, ending on the winner -----
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function showResults(animate = true) {
     const { result, ballots } = poll;
-    const closed = !!poll.poll.closedAt;
     const opt = Object.fromEntries(poll.poll.options.map((o) => [o.id, o]));
     const t = (id) => esc(optInfo(opt[id]).title);
-    const list = (ids) => ids.map(t).join(ids.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ', and $1');
-    let head;
-    if (!ballots.length) head = '<div class="p-win none">No votes yet.</div>';
+    const list = (ids) => (ids.length > 2 ? `${ids.slice(0, -1).map(t).join(', ')}, and ${t(ids[ids.length - 1])}` : ids.map(t).join(' and '));
+    const total = Math.max(1, ballots.length);
+    const ids = poll.poll.options.map((o) => o.id);
+    let finale;
+    if (!ballots.length) finale = '<div class="p-win none"><div><div class="p-wk">NO VOTES</div><div class="p-wt small">Nobody voted in this poll.</div></div></div>';
     else if (result.winner) {
       const w = optInfo(opt[result.winner]);
-      head = `<div class="p-win">${w.poster ? `<span class="p-wp" style="background-image:url('${encodeURI(w.poster)}')"></span>` : ''}
-        <div><div class="p-wk">${closed ? 'THE WINNER' : 'WINNING SO FAR'}</div><div class="p-wt">${esc(w.title)}</div></div></div>`;
-    } else head = `<div class="p-win none"><div><div class="p-wk">${closed ? 'IT’S A TIE' : 'TIED SO FAR'}</div><div class="p-wt small">${list(result.tie || [])}</div></div></div>`;
-
-    const rounds = ballots.length ? result.rounds.map((rd, i) => {
-      const ids = Object.keys(rd.counts).sort((a, b) => rd.counts[b] - rd.counts[a]);
-      const max = Math.max(1, rd.active);
-      const last = i === result.rounds.length - 1;
-      let note;
-      if (last && result.winner) note = `${t(result.winner)} has ${rd.counts[result.winner]} of ${rd.active} ${rd.active === 1 ? 'vote' : 'votes'}${result.rounds.length > 1 || rd.counts[result.winner] * 2 > rd.active ? ', more than half' : ''}.`;
-      else if (last) note = 'Nobody can be knocked out without a tie, so it’s a tie.';
-      else {
-        note = `Nobody has more than half, so ${list(rd.out)} ${rd.out.length > 1 ? 'are' : 'is'} knocked out. Those ballots move to their next choice.`;
-        const low = Math.min(...ids.map((id) => rd.counts[id]));
-        const tied = ids.filter((id) => rd.counts[id] === low);
-        if (low > 0 && tied.length > rd.out.length) note += ` (${list(tied)} were tied for last. ${list(rd.out)} ranked lowest across everyone’s ballots.)`;
-      }
-      return `<div class="p-round"><div class="p-rh">Round ${i + 1}</div>
-        ${ids.map((id) => `<div class="p-bar ${rd.out.includes(id) ? 'out' : ''} ${last && id === result.winner ? 'win' : ''}">
-          <span class="p-bt">${t(id)}</span><span class="p-bw"><span style="width:${(rd.counts[id] / max) * 100}%"></span></span><span class="p-bn">${rd.counts[id]}</span></div>`).join('')}
-        <div class="p-note">${note}</div></div>`;
-    }).join('') : '';
-
-    const owner = isOwnerOf(poll.poll.id);
+      finale = `<div class="p-win">${w.poster ? `<span class="p-wp" style="background-image:url('${encodeURI(w.poster)}')"></span>` : ''}
+        <div><div class="p-wk">THE WINNER</div><div class="p-wt">${esc(w.title)}</div></div></div>`;
+    } else finale = `<div class="p-win"><div><div class="p-wk">IT’S A TIE</div><div class="p-wt small">${list(result.tie || [])}</div></div></div>`;
     show(`${kicker()}<h2>${esc(poll.poll.title)}</h2>
-      ${justVoted ? '<div class="p-msg ok">Your vote is in! Here’s how it stands.</div>' : ''}
-      ${head}
-      ${rounds ? `<div class="p-rounds">${rounds}</div>` : ''}
-      ${ballots.length ? `<details class="p-ballots"><summary>Everyone’s ballots (${ballots.length})</summary><ul>${ballots.map((b) => `<li><b>${esc(b.name)}</b> ${b.ranking.map((id, i) => `<span>${i + 1}. ${t(id)}</span>`).join(' ')}</li>`).join('')}</ul></details>` : ''}
-      ${owner ? `<div class="p-owner"><span>You started this poll.</span><button type="button" data-act="${closed ? 'reopen' : 'end'}">${closed ? 'Reopen voting' : 'Close voting'}</button><button type="button" class="danger" data-act="delete">Delete poll</button></div>` : ''}
-      ${!justVoted ? '<div class="p-msg" role="status"></div>' : ''}
-      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button>${closed ? '' : '<button type="button" class="primary" data-act="vote">Change my vote</button>'}</div>`);
+      <div class="p-stage">
+        <div class="p-rh"><span class="p-rnum">${ballots.length ? 'Counting first choices…' : ''}</span></div>
+        <div class="p-bars">
+          <div class="p-half" title="More than half wins"><span>HALF</span></div>
+          ${ids.map((id) => `<div class="p-bar" data-bar="${id}"><span class="p-bt">${t(id)}</span><span class="p-bw"><span></span></span><span class="p-bn">0</span></div>`).join('')}
+        </div>
+        <div class="p-note"></div>
+      </div>
+      <div class="p-finale">${finale}</div>
+      ${ballots.length ? `<details class="p-ballots"><summary>Everyone’s ballots (${ballots.length})</summary><ul>${ballots.map((b) => `<li><b>${b.name ? esc(b.name) : '<i>No name</i>'}</b> ${b.ranking.map((id, i) => `<span>${i + 1}. ${t(id)}</span>`).join(' ')}</li>`).join('')}</ul></details>` : ''}
+      <div class="actions"><button type="button" data-act="list">All polls</button>${ballots.length ? '<button type="button" data-act="replay">Replay</button><button type="button" data-act="video">Save as video</button>' : ''}<button type="button" class="primary" data-act="close">Done</button></div>
+      ${hostBar()}`);
+    playResults(animate && ballots.length, { result, total, list, t });
   }
-  async function ownerAction(kind, btn) {
+  async function playResults(animate, { result, total, list, t }) {
+    const run = playRun;
+    const stage = pollCard.querySelector('.p-stage');
+    const finale = pollCard.querySelector('.p-finale');
+    const label = stage.querySelector('.p-rnum');
+    const note = stage.querySelector('.p-note');
+    const half = stage.querySelector('.p-half');
+    const bar = (id) => stage.querySelector(`[data-bar="${id}"]`);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rounds = result.rounds;
+    const gone = new Set();
+    const paint = (rd, i) => {
+      label.textContent = `Round ${i + 1} of ${rounds.length}`;
+      stage.querySelector('.p-bars').style.setProperty('--f', String(rd.active / 2 / total));
+      half.hidden = false;
+      Object.keys(rd.counts).forEach((id) => {
+        const b = bar(id);
+        b.querySelector('.p-bw span').style.width = `${(rd.counts[id] / total) * 100}%`;
+        b.querySelector('.p-bn').textContent = rd.counts[id];
+      });
+      // keep the leaders on top
+      const order = Object.keys(rd.counts).sort((a, b) => rd.counts[b] - rd.counts[a]);
+      order.forEach((id, k) => { bar(id).style.order = k; });
+    };
+    const noteFor = (rd, i) => {
+      if (i === rounds.length - 1) {
+        if (result.winner) return `${t(result.winner)} has ${rd.counts[result.winner]} of ${rd.active} ${rd.active === 1 ? 'vote' : 'votes'}, more than half. It wins!`;
+        return 'Nobody can be knocked out without a tie, so it’s a tie.';
+      }
+      const low = Math.min(...Object.values(rd.counts));
+      const tied = Object.keys(rd.counts).filter((id) => rd.counts[id] === low);
+      return `Nobody has more than half. ${list(rd.out)} ${rd.out.length > 1 ? 'are' : 'is'} knocked out, and those votes move to each person’s next choice.${low > 0 && tied.length > rd.out.length ? ` (${list(tied)} tied for last; ${list(rd.out)} ranked lowest overall.)` : ''}`;
+    };
+    if (!animate || reduce) {
+      rounds.forEach((rd) => rd.out.forEach((id) => gone.add(id)));
+      const last = rounds[rounds.length - 1];
+      if (last) { paint(last, rounds.length - 1); note.innerHTML = noteFor(last, rounds.length - 1); }
+      gone.forEach((id) => bar(id).classList.add('gone'));
+      if (result.winner) bar(result.winner).classList.add('win');
+      finale.classList.add('in');
+      return;
+    }
+    stage.classList.add('playing');
+    // hold the bar area's height so the card doesn't jump as knocked-out rows drop away
+    const barsEl = stage.querySelector('.p-bars');
+    barsEl.style.minHeight = `${barsEl.offsetHeight}px`;
+    await wait(500);
+    for (let i = 0; i < rounds.length; i++) {
+      if (run !== playRun) return;
+      const rd = rounds[i];
+      note.classList.remove('in');
+      paint(rd, i);
+      await wait(1300);
+      if (run !== playRun) return;
+      note.innerHTML = noteFor(rd, i);
+      note.classList.add('in');
+      if (i < rounds.length - 1) {
+        rd.out.forEach((id) => bar(id).classList.add('out'));
+        await wait(2200);
+        if (run !== playRun) return;
+        rd.out.forEach((id) => { bar(id).classList.add('gone'); gone.add(id); });
+        await wait(500);
+      }
+    }
+    if (result.winner) bar(result.winner).classList.add('win');
+    await wait(900);
+    if (run !== playRun) return;
+    stage.classList.remove('playing');
+    finale.classList.add('in');
+    finale.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ----- results as a video, for people who missed the reveal -----
+  // Draws the same round-by-round playback onto a canvas and records it (MP4 where the browser can, otherwise WebM).
+  const W = 1080;
+  const H = 1350;
+  const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const posterPath = (url) => ((url || '').match(/\/t\/p\/w\d+(\/[A-Za-z0-9_-]+\.(?:jpg|png))$/) || [])[1] || '';
+  function loadImg(src) {
+    return new Promise((res) => {
+      if (!src) { res(null); return; }
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  function wrapLines(ctx, text, maxW) {
+    const words = text.split(' ');
+    const lines = [];
+    let line = '';
+    words.forEach((w) => {
+      const tryLine = line ? `${line} ${w}` : w;
+      if (ctx.measureText(tryLine).width > maxW && line) { lines.push(line); line = w; } else line = tryLine;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+  function fitText(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let s = text;
+    while (s.length > 1 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+    return `${s.trim()}…`;
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // the timeline: each round fills in, its knocked-out movies turn red and drop away; the last ends on the winner
+  function videoScript(result, total) {
+    const rounds = result.rounds;
+    const starts = [];
+    let t = 0.6;
+    rounds.forEach((rd, i) => { starts.push(t); t += i < rounds.length - 1 ? 4.6 : 7; });
+    return { rounds, starts, duration: t, total };
+  }
+  function drawVideoFrame(ctx, time, d) {
+    const { rounds, starts, total, names, notes, winner, tieText, posterImg, title } = d;
+    // desk and paper
+    ctx.fillStyle = '#120b09'; ctx.fillRect(0, 0, W, H);
+    const px = 60; const py = 60;
+    roundRect(ctx, px, py, W - 2 * px, H - 2 * py, 22); ctx.fillStyle = '#f1e8d7'; ctx.fill();
+    roundRect(ctx, px + 18, py + 18, W - 2 * px - 36, H - 2 * py - 36, 12); ctx.strokeStyle = 'rgba(106,20,32,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    const L = 130; const R = W - 130;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#6a1420'; ctx.font = '600 24px Inter';
+    ctx.fillText('THE FAMILY MOVIE DIARY · POLL RESULTS', L, 190);
+    ctx.fillStyle = '#2b1d16'; ctx.font = '500 64px Fraunces';
+    wrapLines(ctx, title, R - L).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, L, 270 + i * 72));
+
+    let r = 0;
+    while (r < rounds.length - 1 && time >= starts[r + 1]) r++;
+    const rd = rounds[r];
+    const lt = time - starts[r];
+    const last = r === rounds.length - 1;
+    const top = title.length > 26 ? 420 : 360;
+
+    ctx.fillStyle = '#6b5546'; ctx.font = '600 24px Inter';
+    if (time >= starts[0]) ctx.fillText(`ROUND ${r + 1} OF ${rounds.length}`, L, top);
+
+    // bars
+    const nameW = 300; const numW = 60;
+    const bx = L + nameW + 20; const bw = R - numW - 20 - bx;
+    const rowH = 66; const barsTop = top + 50;
+    const prev = r > 0 ? rounds[r - 1] : null;
+    const ids = Object.keys(rd.counts);
+    const order = ids.slice().sort((a, b) => rd.counts[b] - rd.counts[a]);
+    const prevOrder = prev ? ids.slice().sort((a, b) => prev.counts[b] - prev.counts[a]) : order;
+    const grow = ease(lt / 1.1);
+    const move = ease(lt / 0.7);
+    // the "more than half" line
+    const halfFrom = prev ? prev.active / 2 / total : rd.active / 2 / total;
+    const hx = bx + bw * lerp(halfFrom, rd.active / 2 / total, grow);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(106,20,32,.6)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(hx, barsTop - 14); ctx.lineTo(hx, barsTop + ids.length * rowH - 10); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#6a1420'; ctx.font = '600 18px Inter'; ctx.textAlign = 'center';
+    ctx.fillText('HALF', hx, barsTop - 22); ctx.textAlign = 'left';
+    const outAt = 1.5; const dropAt = 3.9;
+    ids.forEach((id) => {
+      const y = barsTop + lerp(prevOrder.indexOf(id), order.indexOf(id), move) * rowH;
+      const isOut = !last && rd.out.includes(id) && lt >= outAt;
+      const alpha = isOut ? 1 - ease((lt - dropAt) / 0.5) : 1;
+      if (alpha <= 0) return;
+      const from = prev ? prev.counts[id] : 0;
+      const n = lerp(from, rd.counts[id], grow);
+      const isWin = last && winner && id === winner.id && lt >= outAt;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = isOut ? '#b02a2a' : '#2b1d16'; ctx.font = `${isWin ? 600 : 400} 34px Fraunces`;
+      const label = fitText(ctx, names[id], nameW);
+      ctx.fillText(label, L, y + 36);
+      if (isOut) { const tw = ctx.measureText(label).width; ctx.fillRect(L, y + 24, tw, 3); }
+      roundRect(ctx, bx, y + 12, bw, 30, 15); ctx.fillStyle = 'rgba(43,29,22,.09)'; ctx.fill();
+      if (n > 0.01) { roundRect(ctx, bx, y + 12, Math.max(30, (bw * n) / total), 30, 15); ctx.fillStyle = isOut ? '#b02a2a' : isWin ? '#6a1420' : '#d9b15f'; ctx.fill(); }
+      ctx.fillStyle = '#6b5546'; ctx.font = '600 30px Inter'; ctx.textAlign = 'right';
+      ctx.fillText(String(Math.round(n)), R, y + 38); ctx.textAlign = 'left';
+      ctx.globalAlpha = 1;
+    });
+
+    // what happened this round
+    const noteY = barsTop + ids.length * rowH + 40;
+    const noteA = ease((lt - outAt) / 0.4) * (last ? 1 : 1 - ease((lt - 4.3) / 0.3));
+    if (noteA > 0) {
+      ctx.globalAlpha = noteA; ctx.fillStyle = '#2b1d16'; ctx.font = 'italic 400 30px Inter';
+      wrapLines(ctx, notes[r], R - L).slice(0, 4).forEach((ln, i) => ctx.fillText(ln, L, noteY + i * 42));
+      ctx.globalAlpha = 1;
+    }
+
+    // the winner card
+    if (last) {
+      const k = ease((lt - 2.8) / 0.7);
+      if (k > 0) {
+        const cardH = 330; const cy = H - py - 60 - cardH + (1 - k) * 40;
+        ctx.globalAlpha = k;
+        roundRect(ctx, L - 10, cy, R - L + 20, cardH, 18); ctx.fillStyle = '#fffaf0'; ctx.fill();
+        ctx.strokeStyle = 'rgba(106,20,32,.35)'; ctx.lineWidth = 2; ctx.stroke();
+        let tx = L + 30;
+        if (posterImg) { ctx.drawImage(posterImg, L + 20, cy + 25, 187, 280); tx = L + 240; }
+        ctx.fillStyle = '#6a1420'; ctx.font = '600 26px Inter';
+        ctx.fillText(winner ? 'THE WINNER' : 'IT’S A TIE', tx, cy + 120);
+        ctx.fillStyle = '#2b1d16'; ctx.font = `500 ${winner ? 58 : 40}px Fraunces`;
+        wrapLines(ctx, winner ? winner.title : tieText, R - tx - 10).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, tx, cy + 185 + i * (winner ? 64 : 48)));
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // fast path: encode every frame as quickly as the device can (WebCodecs + mp4-muxer), a few seconds total
+  async function encodeFast(canvas, ctx, d, onProgress, run) {
+    if (!window.VideoEncoder || !window.VideoFrame) return null;
+    let config = null;
+    for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42003e']) {
+      const c = { codec, width: W, height: H, bitrate: 4000000, framerate: 30 };
+      try { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } } catch { /* try the next */ }
+    }
+    if (!config) return null;
+    const { Muxer, ArrayBufferTarget } = await import('/js/vendor/mp4-muxer.mjs');
+    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory' });
+    let failed = null;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { failed = e; } });
+    enc.configure(config);
+    const fps = 30;
+    const frames = Math.ceil((d.duration + 0.5) * fps);
+    for (let f = 0; f < frames; f++) {
+      if (run !== playRun || failed) { try { enc.close(); } catch { /* closed */ } return failed ? null : 'cancelled'; }
+      drawVideoFrame(ctx, Math.min(f / fps, d.duration), d);
+      const frame = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(frame, { keyFrame: f % 60 === 0 });
+      frame.close();
+      if (enc.encodeQueueSize > 8) await new Promise((r) => enc.addEventListener('dequeue', r, { once: true }));
+      if (f % 15 === 0) { onProgress(f / frames); await new Promise((r) => setTimeout(r, 0)); }
+    }
+    await enc.flush();
+    enc.close();
+    if (failed) return null;
+    muxer.finalize();
+    return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  }
+  // slow fallback for browsers without WebCodecs: record the canvas while it plays in real time
+  async function encodeRealtime(canvas, ctx, d, onProgress, run) {
+    const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    const type = window.MediaRecorder && canvas.captureStream && types.find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type) return null;
+    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 5000000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise((res) => { rec.onstop = res; });
+    drawVideoFrame(ctx, 0, d);
+    rec.start(250);
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const tick = () => {
+        if (run !== playRun) { res(); return; }
+        const t = (performance.now() - t0) / 1000;
+        drawVideoFrame(ctx, Math.min(t, d.duration), d);
+        onProgress(t / d.duration);
+        if (t >= d.duration + 0.3) res(); else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    rec.stop();
+    await done;
+    if (run !== playRun) return 'cancelled';
+    return new Blob(chunks, { type: type.split(';')[0] });
+  }
+
+  async function makeVideo() {
+    const { result, ballots } = poll;
+    if (!ballots || !ballots.length) return;
+    show(`<h2>Making the video…</h2><p>Just a moment.</p>
+      <div class="p-prog"><span></span></div>
+      <div class="actions"><button type="button" data-act="video-cancel">Cancel</button></div>`);
+    const run = playRun;
+    const bar = pollCard.querySelector('.p-prog span');
+    const onProgress = (k) => { if (bar) bar.style.width = `${Math.min(100, k * 100)}%`; };
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    await Promise.all(['500 64px Fraunces', '400 34px Fraunces', '600 34px Fraunces', '600 24px Inter', 'italic 400 30px Inter'].map((f) => document.fonts.load(f).catch(() => {})));
+
+    const opt = Object.fromEntries(poll.poll.options.map((o) => [o.id, o]));
+    const names = Object.fromEntries(poll.poll.options.map((o) => [o.id, optInfo(o).title]));
+    const listTxt = (ids) => (ids.length > 2 ? `${ids.slice(0, -1).map((i) => names[i]).join(', ')}, and ${names[ids[ids.length - 1]]}` : ids.map((i) => names[i]).join(' and '));
+    const notes = result.rounds.map((rd, i) => {
+      if (i === result.rounds.length - 1) return result.winner ? `${names[result.winner]} has ${rd.counts[result.winner]} of ${rd.active} votes, more than half. It wins!` : 'Nobody can be knocked out without a tie, so it’s a tie.';
+      return `Nobody has more than half. ${listTxt(rd.out)} ${rd.out.length > 1 ? 'are' : 'is'} knocked out, and those votes move to each person’s next choice.`;
+    });
+    const win = result.winner ? { id: result.winner, title: names[result.winner] } : null;
+    const path = win ? posterPath(optInfo(opt[win.id]).poster) : '';
+    const posterImg = await loadImg(path ? `/api/img?s=w342&p=${encodeURIComponent(path)}` : '');
+    const d = { ...videoScript(result, Math.max(1, ballots.length)), names, notes, winner: win, tieText: listTxt(result.tie || []), posterImg, title: poll.poll.title };
+
+    let blob = null;
+    try { blob = await encodeFast(canvas, ctx, d, onProgress, run); } catch { blob = null; }
+    if (blob === 'cancelled' || run !== playRun) return;
+    if (!blob) {
+      const p = pollCard.querySelector('p');
+      if (p) p.textContent = 'This browser makes the video by playing it once (about 20 seconds). Keep this screen open.';
+      blob = await encodeRealtime(canvas, ctx, d, onProgress, run);
+      if (blob === 'cancelled' || run !== playRun) return;
+      if (!blob) { showResults(false); pmsg('This browser can’t make videos. Try Chrome or Safari.'); return; }
+    }
+    const ext = blob.type === 'video/mp4' ? 'mp4' : 'webm';
+    const name = `${poll.poll.title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'poll'}-results.${ext}`;
+    const file = new File([blob], name, { type: blob.type });
+    const url = URL.createObjectURL(blob);
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    makeVideo.file = file;
+    show(`<h2>Your video is ready</h2><p>${canShare ? 'Send it straight from here, or save it.' : 'It’s downloading now. Send it to whoever missed the reveal.'}</p>
+      <video class="p-vidout" src="${url}" controls playsinline muted></video>
+      <div class="p-msg" role="status"></div>
+      <div class="actions"><button type="button" data-act="video-back">Back to results</button>
+        <a class="p-dl" href="${url}" download="${esc(name)}">Save video</a>
+        ${canShare ? '<button type="button" class="primary" data-act="video-share">Send video</button>' : ''}</div>`);
+    if (!canShare) pollCard.querySelector('.p-dl').click();
+  }
+
+  async function hostAction(kind, btn) {
     const id = poll.poll.id;
-    const headers = { 'X-Owner': store.get(`pollOwner:${id}`) };
+    const headers = { 'X-Owner': ownerKey(id) };
     if (kind === 'delete') {
       if (!confirm(`Delete “${poll.poll.title}” and all its votes? This can’t be undone.`)) return;
       btn.disabled = true;
@@ -641,21 +1034,25 @@
       showPollList();
       return;
     }
+    if (!confirm(`End voting and reveal the results to everyone? ${poll.votes} ${poll.votes === 1 ? 'person has' : 'people have'} voted. This can’t be undone.`)) return;
     btn.disabled = true;
-    const r = await api(`/api/polls/${id}`, { method: 'PATCH', headers, body: JSON.stringify({ closed: kind === 'end' }) });
+    const r = await pollApi(`/api/polls/${id}`, { method: 'PATCH', headers, body: JSON.stringify({ reveal: true }) });
     btn.disabled = false;
-    if (!r.ok) { pmsg(r.data.error || 'Couldn’t change that. Try again.'); return; }
+    if (!r.ok) { pmsg(r.data.error || 'Couldn’t do that. Try again.'); return; }
     poll = r.data;
-    showResults();
+    showResults(true);
   }
 
   document.getElementById('pollBtn').onclick = () => openPolls();
   pollModal.addEventListener('click', async (e) => {
     if (e.target === pollModal) { closePolls(); return; }
-    const b = e.target.closest('button, [data-open]');
-    if (!b) return;
-    if (b.dataset.open) { ranking = []; openPoll(b.dataset.open); return; }
-    if (b.dataset.tab) { draft.title = pollCard.querySelector('#pTitle').value; draft.tab = b.dataset.tab; draft.q = ''; showCreate(); pollCard.querySelector('#pFind').focus(); return; }
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.poll) { openPoll(b.dataset.poll); return; }
+    if (b.dataset.tab) {
+      draft.title = pollCard.querySelector('#pTitle').value; draft.tab = b.dataset.tab; draft.q = ''; otherHits = null;
+      showCreate(); pollCard.querySelector('#pFind').focus(); return;
+    }
     if (b.dataset.pick !== undefined) {
       const o = shown[Number(b.dataset.pick)];
       if (!o) return;
@@ -667,18 +1064,21 @@
       return;
     }
     if (b.dataset.unpick !== undefined) { draft.options.splice(Number(b.dataset.unpick), 1); renderPicked(); renderResults(); return; }
+    if (b.dataset.rankstep) { draft.rank += Number(b.dataset.rankstep); draft.rankSet = true; renderPicked(); return; }
     if (b.dataset.rank) {
       const id = b.dataset.rank;
-      ranking = ranking.includes(id) ? ranking.filter((x) => x !== id) : [...ranking, id];
+      if (ranking.includes(id)) ranking = ranking.filter((x) => x !== id);
+      else if (ranking.length >= need()) { pmsg(`You’ve picked your top ${need()}. Tap one of them to take it out.`); return; }
+      else ranking = [...ranking, id];
       pmsg('');
       renderRanking();
       return;
     }
-    if (b.dataset.info) { pollBack = showVote; showInfo(b.dataset.info); return; }
+    if (b.dataset.info) { showInfo(b.dataset.info); return; }
     switch (b.dataset.act) {
       case 'close': closePolls(); break;
-      case 'list': ranking = []; showPollList(); break;
-      case 'new': draft = null; showCreate(); pollCard.querySelector('#pTitle').focus(); break;
+      case 'list': showPollList(); break;
+      case 'new': draft = null; otherHits = null; showCreate(); pollCard.querySelector('#pTitle').focus(); break;
       case 'create': createPoll(b); break;
       case 'copy': {
         const input = pollCard.querySelector('.p-link input');
@@ -688,18 +1088,22 @@
       }
       case 'share': try { await navigator.share({ title: poll.poll.title, text: `Vote on “${poll.poll.title}” in the Family Movie Diary`, url: pollLink(poll.poll.id) }); } catch { /* cancelled */ } break;
       case 'share-link': showShare(); break;
-      case 'back-poll': showResults(); break;
-      case 'vote': ranking = []; showVote(); break;
-      case 'results': ranking = []; showResults(); break;
-      case 'clear': ranking = []; renderRanking(); break;
+      case 'to-poll': routePoll(); break;
+      case 'refresh': openPoll(poll.poll.id); break;
+      case 'replay': showResults(true); break;
+      case 'video': makeVideo(); break;
+      case 'video-cancel': showResults(false); break;
+      case 'video-back': showResults(false); break;
+      case 'video-share': try { await navigator.share({ files: [makeVideo.file], title: poll.poll.title }); } catch { /* cancelled */ } break;
+      case 'clear': ranking = []; pmsg(''); renderRanking(); break;
       case 'cast': castVote(b); break;
-      case 'info-back': (pollBack || showVote)(); renderRanking(); break;
-      case 'end': case 'reopen': case 'delete': ownerAction(b.dataset.act, b); break;
+      case 'info-back': { const keep = ranking; showVote(); ranking = keep; renderRanking(); break; }
+      case 'reveal': case 'delete': hostAction(b.dataset.act, b); break;
       default: break;
     }
   });
   pollModal.addEventListener('input', (e) => {
-    if (e.target.id === 'pFind') { draft.q = e.target.value; if (draft.tab === 'list') renderResults(); else searchOther(); }
+    if (e.target.id === 'pFind') { draft.q = e.target.value; if (draft.tab === 'list') renderResults(); else pollSearch(draft.q); }
     if (e.target.id === 'pTitle') draft.title = e.target.value;
   });
   pollModal.addEventListener('keydown', (e) => {

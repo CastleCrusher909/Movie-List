@@ -28,7 +28,10 @@ CREATE TABLE IF NOT EXISTS suggestions (
   id    INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
   who   TEXT NOT NULL DEFAULT '',   -- device · browser · rough location
-  at    TEXT NOT NULL               -- ISO time
+  at    TEXT NOT NULL,              -- ISO time
+  tmdb  INTEGER,                    -- the TMDB match, when picked from search
+  year  TEXT,
+  poster TEXT                       -- TMDB poster path, e.g. /abc.jpg
 );
 
 -- Ranked-choice movie polls. Anyone starts one and texts the link around.
@@ -37,17 +40,18 @@ CREATE TABLE IF NOT EXISTS polls (
   id          TEXT PRIMARY KEY,     -- short random id, used in the link (/?poll=id)
   title       TEXT NOT NULL,
   options     TEXT NOT NULL,
-  owner_token TEXT NOT NULL,        -- kept on the creator's device; needed to close, reopen or delete
-  closed_at   TEXT,
+  owner_token TEXT NOT NULL,        -- kept on the host's device; needed to reveal results or delete
+  rank_count  INTEGER,              -- how many movies every voter must rank (set by the host)
+  closed_at   TEXT,                 -- set when the host ends voting and reveals the results
   who         TEXT NOT NULL DEFAULT '',
   at          TEXT NOT NULL
 );
 
--- One ballot per person per poll, keyed by name (case-insensitive), so voting again under the same name replaces it.
+-- One ballot per device per poll, and no changing it. Names are optional.
 CREATE TABLE IF NOT EXISTS poll_votes (
   poll_id  TEXT NOT NULL,
-  name_key TEXT NOT NULL,           -- lower(name)
-  name     TEXT NOT NULL,
+  name_key TEXT NOT NULL,           -- the voting device's random key (kept in its browser storage)
+  name     TEXT NOT NULL,           -- '' when they didn't give one
   ranking  TEXT NOT NULL,           -- JSON array of option ids, 1st choice first
   who      TEXT NOT NULL DEFAULT '',
   at       TEXT NOT NULL,

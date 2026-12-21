@@ -46,18 +46,25 @@ export function newId(len = 8) {
 }
 
 export async function loadPoll(env, id) {
-  const p = await env.DB.prepare('SELECT id, title, options, owner_token, closed_at, at FROM polls WHERE id = ?').bind(id).first();
+  const p = await env.DB.prepare('SELECT id, title, options, owner_token, rank_count, closed_at, at FROM polls WHERE id = ?').bind(id).first();
   if (!p) return null;
   return { ...p, options: JSON.parse(p.options) };
 }
 
-export async function pollView(env, p) {
-  const { results } = await env.DB.prepare('SELECT name, ranking, at FROM poll_votes WHERE poll_id = ? ORDER BY at').bind(p.id).all();
+// What anyone may see. Until the host reveals the results (closed_at), only who has voted, never the ballots or the count.
+export async function pollView(env, p, voterKey = '') {
+  const { results } = await env.DB.prepare('SELECT name_key, name, ranking, at FROM poll_votes WHERE poll_id = ? ORDER BY at').bind(p.id).all();
   const ids = p.options.map((o) => o.id);
-  const ballots = results.map((v) => ({ name: v.name, ranking: JSON.parse(v.ranking).filter((x) => ids.includes(x)), at: v.at }));
-  return {
-    poll: { id: p.id, title: p.title, options: p.options, closedAt: p.closed_at, at: p.at },
-    ballots,
-    result: countIRV(ids, ballots.map((b) => b.ranking)),
+  const view = {
+    poll: { id: p.id, title: p.title, options: p.options, rankCount: p.rank_count || null, closedAt: p.closed_at, at: p.at },
+    votes: results.length,
+    voters: results.map((v) => v.name),
+    voted: !!voterKey && results.some((v) => v.name_key === voterKey),
   };
+  if (p.closed_at) {
+    const ballots = results.map((v) => ({ name: v.name, ranking: JSON.parse(v.ranking).filter((x) => ids.includes(x)) }));
+    view.ballots = ballots;
+    view.result = countIRV(ids, ballots.map((b) => b.ranking));
+  }
+  return view;
 }
