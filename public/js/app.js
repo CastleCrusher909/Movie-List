@@ -535,7 +535,8 @@
 
   /* Wall: just the posters, in staggered columns that drift as you scroll. Zoom picks how many per row. */
   const SPEEDS = [0, -0.07, 0.04, -0.1, 0.02, -0.05, 0.06, -0.03];
-  const autoCols = () => (innerWidth < 560 ? 2 : innerWidth < 900 ? 3 : innerWidth < 1300 ? 4 : 5);
+  // default posters per row (James, 2026-12-21: 9 across on a laptop); zoom still changes it per device
+  const autoCols = () => (innerWidth < 560 ? 3 : innerWidth < 900 ? 5 : 9);
   const maxCols = () => (innerWidth < 560 ? 4 : innerWidth < 900 ? 6 : 10);
   let wallCols = Number(localStorage.getItem('wallCols')) || 0;   // 0 = automatic
   const colsNow = () => Math.max(1, Math.min(maxCols(), wallCols || autoCols()));
