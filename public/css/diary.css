@@ -654,4 +654,8 @@
   .p-prog{height:6px;border-radius:3px;background:rgba(43,29,22,.12);overflow:hidden}
   .p-prog span{display:block;height:100%;width:0;background:var(--burg)}
   .p-dl{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:40px;font:500 13px Inter;border:1px solid rgba(43,29,22,.3);color:var(--ink);text-decoration:none}
+  .card .p-wait .p-live{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft)}
+  .p-dot{width:8px;height:8px;border-radius:50%;background:#3d6b3a;animation:pDot 1.6s ease-in-out infinite}
+  @keyframes pDot{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){ .p-dot{animation:none} }
 

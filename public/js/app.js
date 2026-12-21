@@ -600,6 +600,7 @@
       <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button><button type="button" class="primary" data-act="cast">Vote</button></div>
       ${hostBar()}`);
     renderRanking();
+    watchPoll();
   }
   function renderRanking() {
     const n = need();
@@ -644,11 +645,45 @@
         <div class="p-wk">${justVoted ? 'YOUR VOTE IS IN' : 'YOU’VE VOTED'}</div>
         <p>The results stay secret until the host reveals them. Check back here, or wait for the host to tell you.</p>
         <p class="p-voters">${votersLine()}</p>
+        <p class="p-live"><span class="p-dot"></span>The results will appear here on their own.</p>
       </div>
       <div class="p-msg" role="status"></div>
-      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button><button type="button" class="primary" data-act="refresh">Check for results</button></div>
+      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button></div>
       ${hostBar()}`);
+    watchPoll();
   }
+
+  // While someone is waiting (or voting), check the poll every few seconds: keep the vote count current,
+  // and jump straight to the animated results the moment the host reveals them.
+  let watchTimer = 0;
+  function watchPoll() {
+    clearTimeout(watchTimer);
+    const run = playRun;
+    const id = poll.poll.id;
+    const tick = async () => {
+      if (run !== playRun || !pollModal.classList.contains('open')) return;
+      if (document.visibilityState === 'visible') {
+        const r = await pollApi(`/api/polls/${id}`);
+        if (run !== playRun || !pollModal.classList.contains('open')) return;
+        if (r.ok) {
+          const was = poll;
+          poll = { ...r.data };
+          if (poll.poll.closedAt) { showResults(true); return; }
+          if (poll.votes !== was.votes) {
+            const k = pollCard.querySelector('.p-kick'); if (k) k.outerHTML = kicker();
+            const v = pollCard.querySelector('.p-voters'); if (v) v.innerHTML = votersLine();
+          }
+        }
+      }
+      watchTimer = setTimeout(tick, 4000);
+    };
+    watchTimer = setTimeout(tick, 4000);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && pollModal.classList.contains('open') && poll && !poll.poll.closedAt && pollCard.querySelector('.p-wait, .p-opts')) {
+      clearTimeout(watchTimer); watchPoll();
+    }
+  });
 
   function showInfo(optId) {
     const o = poll.poll.options.find((x) => x.id === optId);
@@ -1089,7 +1124,6 @@
       case 'share': try { await navigator.share({ title: poll.poll.title, text: `Vote on “${poll.poll.title}” in the Family Movie Diary`, url: pollLink(poll.poll.id) }); } catch { /* cancelled */ } break;
       case 'share-link': showShare(); break;
       case 'to-poll': routePoll(); break;
-      case 'refresh': openPoll(poll.poll.id); break;
       case 'replay': showResults(true); break;
       case 'video': makeVideo(); break;
       case 'video-cancel': showResults(false); break;
