@@ -60,11 +60,15 @@
   let tocPages = Math.ceil(ordered.length / PER_TOC);
   if (tocPages % 2 === 0) tocPages += 1;
   const perPage = Math.ceil(ordered.length / tocPages);
+  const tocLi = (m, done = false) => `<li data-movie="${esc(m.id)}"${done ? ' class="done"' : ''}><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`;
+  // search + filters live only on the first Contents page (never on the movie pages)
+  const tocBar = () => `<div class="fbar toc-bar" data-scope="toc">
+      <input type="search" placeholder="Search titles" aria-label="Search the contents" autocomplete="off">
+      <div class="seg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
+      <div class="selwrap"><select class="themeSel" aria-label="Filter the contents by theme"><option value="all">All themes</option></select></div>
+    </div>`;
   for (let k = 0; k < tocPages; k++) {
-    add((p) => {
-      const li = ordered.slice(k * perPage, (k + 1) * perPage).map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
-      return `<div class="face ${side(p)} page tocpage"><h2 class="sec">Contents${k ? ' <em>cont.</em>' : ''}</h2><ul class="toc">${li}</ul><div class="folio">${k + 1} of ${tocPages}</div>${curl(p)}</div>`;
-    });
+    add((p) => `<div class="face ${side(p)} page tocpage"><h2 class="sec">Contents${k ? ' <em>cont.</em>' : ''}</h2>${k ? '' : tocBar()}<ul class="toc">${ordered.slice(k * perPage, (k + 1) * perPage).map((m) => tocLi(m)).join('')}</ul><div class="folio">${k + 1} of ${tocPages}</div>${curl(p)}</div>`);
   }
 
   const credits = (m) => `${m.director ? `<div class="cr"><span class="k">DIRECTED BY</span>${esc(m.director)}</div>` : ''}${m.cast && m.cast.length ? `<div class="cr"><span class="k">STARRING</span>${m.cast.map(esc).join(', ')}</div>` : ''}`;
@@ -447,7 +451,7 @@
       save(id, { date: mk.classList.contains('mark') ? todayISO() : null, note: currentNote(id) });
       return;
     }
-    if (e.target.closest('input, textarea, button, a, .admin-bar, .notes')) return;
+    if (e.target.closest('input, textarea, select, button, a, .admin-bar, .notes, .fbar')) return;
     const face = e.target.closest('.face'); if (!face) return;
     if (single()) (e.clientX > innerWidth / 2 ? next : prev)();
     else (face.classList.contains('front') ? next : prev)();
@@ -487,10 +491,10 @@
   const wallEl = document.getElementById('wall');
   const listEl = document.getElementById('list');
   const noneEl = document.getElementById('none');
-  const qEl = document.getElementById('q');
-  const themeSel = document.getElementById('themeSel');
+  const wallNone = document.getElementById('wallNone');
   const zoomEl = document.getElementById('zoom');
-  const filters = { status: 'all', theme: 'all', q: '' };
+  const filters = { status: 'all', theme: 'all', q: '' };      // List and Wall share these
+  const tocFilters = { status: 'all', theme: 'all', q: '' };   // the diary's Contents pages
   let currentView = 'book';
   const browsing = () => currentView !== 'book';
   const isWatched = (m) => Boolean(entryOf(m.id).date);
@@ -498,14 +502,29 @@
   const shortDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const byId = Object.fromEntries(ordered.map((m) => [m.id, m]));
 
-  themeSel.insertAdjacentHTML('beforeend', themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(''));
+  document.querySelectorAll('.fbar .themeSel').forEach((sel) => sel.insertAdjacentHTML('beforeend', themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')));
 
-  function matches(m) {
-    if (filters.theme !== 'all' && m.theme !== filters.theme) return false;
-    if (filters.status === 'todo' && isWatched(m)) return false;
-    if (filters.status === 'done' && !isWatched(m)) return false;
-    if (filters.q && !m.title.toLowerCase().includes(filters.q)) return false;
+  function matchesF(m, f) {
+    if (f.theme !== 'all' && m.theme !== f.theme) return false;
+    if (f.status === 'todo' && isWatched(m)) return false;
+    if (f.status === 'done' && !isWatched(m)) return false;
+    if (f.q && !m.title.toLowerCase().includes(f.q)) return false;
     return true;
+  }
+  const matches = (m) => matchesF(m, filters);
+  const tocFiltered = () => tocFilters.status !== 'all' || tocFilters.theme !== 'all' || tocFilters.q !== '';
+
+  // Contents: matching movies fill the first page, then the next ones
+  function renderToc() {
+    const uls = book.querySelectorAll('.tocpage .toc');
+    const items = ordered.filter((m) => matchesF(m, tocFilters));
+    uls.forEach((ul, k) => {
+      const chunk = items.slice(k * perPage, (k + 1) * perPage);
+      ul.innerHTML = chunk.length || !items.length ? chunk.map((m) => tocLi(m, isWatched(m))).join('')
+        : '<li class="nomatch">No more matches. Clear the search on the first Contents page to see every movie.</li>';
+      ul.classList.toggle('partial', chunk.length < perPage);
+    });
+    if (!items.length) uls[0].innerHTML = '<li class="nomatch">No movies match.</li>';
   }
 
   function renderProgress() {
@@ -532,7 +551,9 @@
     const n = colsNow();
     renderedCols = n;
     const buckets = [...Array(n)].map(() => []);
-    ordered.forEach((m, i) => buckets[i % n].push(m));
+    const shown = ordered.filter(matches);
+    shown.forEach((m, i) => buckets[i % n].push(m));
+    wallNone.hidden = shown.length > 0;
     const gap = n >= 8 ? 8 : n >= 6 ? 12 : n >= 4 ? 18 : 22;
     wallEl.style.setProperty('--cols', n);
     wallEl.style.setProperty('--gap', `${gap}px`);
@@ -700,6 +721,7 @@
     if (left) { document.getElementById('edgeLl').textContent = LABEL[left]; edgeL.dataset.go = left; }
     if (right) { document.getElementById('edgeRl').textContent = LABEL[right]; edgeR.dataset.go = right; }
     if (push) history.replaceState(null, '', v === 'book' ? location.pathname : `#${v}`);
+    try { localStorage.setItem('view', v); } catch {}
   }
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
@@ -707,15 +729,38 @@
   edgeL.onclick = () => setView(edgeL.dataset.go);
   edgeR.onclick = () => setView(edgeR.dataset.go);
 
-  document.getElementById('statusSeg').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-status]'); if (!b) return;
-    filters.status = b.dataset.status;
-    e.currentTarget.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    renderList();
+  /* filter bars: List and Wall share one set of filters (their two bars stay in sync); the Contents page has its own */
+  const scopes = { browse: filters, toc: tocFilters };
+  function applyFilters(scope) {
+    const f = scopes[scope];
+    document.querySelectorAll(`.fbar[data-scope="${scope}"]`).forEach((bar) => {
+      bar.querySelectorAll('[data-status]').forEach((x) => x.classList.toggle('on', x.dataset.status === f.status));
+      bar.querySelector('select').value = f.theme;
+      const inp = bar.querySelector('input');
+      if (inp !== document.activeElement && inp.value.trim().toLowerCase() !== f.q) inp.value = f.q;
+    });
+    if (scope === 'toc') renderToc();
+    else { renderList(); renderWall(); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.fbar [data-status]'); if (!b) return;
+    const scope = b.closest('.fbar').dataset.scope;
+    scopes[scope].status = b.dataset.status;
+    applyFilters(scope);
   });
-  themeSel.addEventListener('change', () => { filters.theme = themeSel.value; renderList(); });
-  let qTimer;
-  qEl.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { filters.q = qEl.value.trim().toLowerCase(); renderList(); }, 120); });
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('.fbar select')) return;
+    const scope = e.target.closest('.fbar').dataset.scope;
+    scopes[scope].theme = e.target.value;
+    applyFilters(scope);
+  });
+  const qTimers = {};
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches('.fbar input[type="search"]')) return;
+    const inp = e.target, scope = inp.closest('.fbar').dataset.scope;
+    clearTimeout(qTimers[scope]);
+    qTimers[scope] = setTimeout(() => { scopes[scope].q = inp.value.trim().toLowerCase(); applyFilters(scope); }, 120);
+  });
 
   [listPane, wallPane].forEach((pane) => pane.addEventListener('click', (e) => {
     const t = e.target.closest('[data-toggle]');
@@ -751,7 +796,7 @@
     peekSpread.style.setProperty('--pw', `${pageW}px`);
     peekSpread.style.fontSize = `${pageW / 23}px`;
   }
-  const peekSeq = () => (currentView === 'list' ? ordered.filter(matches) : ordered);
+  const peekSeq = () => ordered.filter(matches);   // the popup steps through what the List/Wall is showing
   const sourceFor = (id) => {
     const el = panes[currentView].querySelector(`[data-open="${CSS.escape(id)}"]`);
     return el ? (el.querySelector('.thumb') || el) : null;
@@ -826,14 +871,15 @@
   addEventListener('resize', () => { if (peekOpen()) peekSize(); });
 
   renderBrowse();
-  setView(location.hash.slice(1) || 'book', { push: false, animate: false });
+  // first visit opens on the book; after that each device comes back to the view it used last
+  setView(location.hash.slice(1) || localStorage.getItem('view') || 'book', { push: !location.hash, animate: false });
   addEventListener('hashchange', () => setView(location.hash.slice(1) || 'book', { push: false }));
 
   /* ---------- load saved data ---------- */
   (async () => {
     try {
       const r = await api('/api/entries');
-      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); renderBrowse(); }
+      if (r.ok) { state.entries = r.data.entries || {}; renderAll(); renderBrowse(); if (tocFiltered()) renderToc(); }
     } catch { /* offline / static preview: show the book without saved data */ }
   })();
 })();

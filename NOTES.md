@@ -39,6 +39,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
   - **Trailer popup:** ▶ TRAILER plays the YouTube trailer (youtube-nocookie embed, autoplay) in a popup over the page, from the book or the Wall/List pop-forward pages. Close with ×, Esc or by clicking outside; closing removes the video so it stops. A "Watch on YouTube" link sits under it in case one won't embed (all 78 checked embeddable on 2026-12-21).
   - The TMDB key is in `.dev.vars` (git-ignored). The TMDB attribution line is on the back cover.
+- **Contents search & filters** (James, 2026-12-21): only on the first Contents page, never on movie pages. Search, All / To watch / Watched, and a theme dropdown, styled in ink on the paper. Matches fill page 1 first; later Contents pages say "No more matches" while filtering. Separate from the List/Wall filters.
 - **Contents** spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
 
 ## Other views: List ← Book → Wall
@@ -46,7 +47,8 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - Inactive panes are `inert`, so you can't click or tab into them.
   - The address follows the view (`/`, `/#list`, `/#wall`).
 - **Switching:** use the top-left **LIST · BOOK · WALL** pill, or the round gold buttons on the screen edges, labeled with where they go. On phones, the edge buttons are small circles at the middle of each edge, kept separate from the page-turn arrows at the bottom.
-- **Wall:** just the posters, plus the **− | +** zoom pill. Zooming animates: each poster on screen glides and resizes from its old spot to its new one, and newly visible posters fade in. Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
+- **Start view** (James, 2026-12-21): a first visit opens on the book (the Christmas reveal). After that each device opens on the view it used last (saved in localStorage as `view`). A link with `#list` or `#wall` still wins.
+- **Wall:** the posters, a filter bar at the top (same All / To watch / Watched, theme and search as the List, and the two stay in sync), plus the **− | +** zoom pill. The movie popup's ‹ › steps through only the posters showing. Zooming animates: each poster on screen glides and resizes from its old spot to its new one, and newly visible posters fade in. Zoom changes posters per row: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
   - Watched posters are grayed out, and hovering shows the watched date.
   - Clicking a poster opens it in the book.
 - **List ("The List"):** one plain list in diary order, not grouped. No dates.
@@ -111,3 +113,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Suggestions. SUGGEST button (a round + on phones) opens a panel: anyone types a movie title, Add puts it in a shared list (newest first), and duplicates are refused regardless of case. ✕ removes one after a confirm. Adding and removing are logged in Recent activity, with no Undo. Table `suggestions` (schema.sql); API: GET/POST /api/suggestions, DELETE /api/suggestions/:id. James adds the good ones by asking Claude, who reads them with `curl https://family-movie-diary.pages.dev/api/suggestions`.
 - 2026-12-21: Loaded the real 78-movie list from TMDB (posters, year, runtime, audience score, director, cast, summary, trailer). Book follows list order; contents split over three pages; TMDB credit on the back cover. Old placeholder ids (m01–m50) are gone, so the two test entries on the live site no longer show.
 - 2026-12-21: Trailers play in a popup over the page instead of opening YouTube in a new tab.
+- 2026-12-21: Opens on the book the first time, then on each device's last view. Added search/filters to the Wall (shared with the List) and to the first Contents page.

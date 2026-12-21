@@ -36,10 +36,10 @@
       <div class="kicker">THE FAMILY MOVIE DIARY</div>
       <h1>The List</h1>
       <div class="progress"><div class="pbar"><span id="pBar"></span></div><div class="ptext" id="pText"></div></div>
-      <div class="controls">
-        <div class="seg" id="statusSeg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
-        <div class="selwrap"><select id="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
-        <input type="search" id="q" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+      <div class="controls fbar" data-scope="browse">
+        <div class="seg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
+        <div class="selwrap"><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
+        <input type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
       </div>
     </header>
     <div id="list" class="list"></div>
@@ -62,7 +62,13 @@
   </section>
 
   <section class="pane wall-pane" id="wallPane" aria-label="The poster wall">
+    <div class="controls fbar wall-bar" data-scope="browse">
+      <div class="seg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
+      <div class="selwrap"><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
+      <input type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+    </div>
     <div id="wall" class="wall"></div>
+    <p class="none" id="wallNone" hidden>No movies match.</p>
   </section>
 </div>
 
