@@ -38,7 +38,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
   - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
   - The TMDB key is in `.dev.vars` (git-ignored). The TMDB attribution line is on the back cover.
-- **Contents** now spans three pages (26 movies each, odd page count so posters stay on left pages).
+- **Contents** spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
 
 ## Other views: List ← Book → Wall
 - **One sliding track:** List, Book and Wall sit side by side, and switching glides the whole track sideways over about 1 second. The page leaving dims. The book is dimmed with an overlay, never by fading or scaling it, because that made its 3D pages flash white. The fixed buttons have no blur, so they don't redraw every frame.

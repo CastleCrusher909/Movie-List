@@ -63,7 +63,7 @@
   for (let k = 0; k < tocPages; k++) {
     add((p) => {
       const li = ordered.slice(k * perPage, (k + 1) * perPage).map((m) => `<li data-movie="${esc(m.id)}"><span class="n">${pad(m.no)}</span><span class="t">${esc(m.title)}</span><span class="pg">${folio(pageOfMovie[m.id])}</span><span class="box"></span></li>`).join('');
-      return `<div class="face ${side(p)} page"><h2 class="sec${k ? ' cont' : ''}">Contents</h2><ul class="toc">${li}</ul>${curl(p)}</div>`;
+      return `<div class="face ${side(p)} page tocpage"><h2 class="sec">Contents${k ? ' <em>cont.</em>' : ''}</h2><ul class="toc">${li}</ul><div class="folio">${k + 1} of ${tocPages}</div>${curl(p)}</div>`;
     });
   }
 
