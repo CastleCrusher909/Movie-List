@@ -1,8 +1,8 @@
-// The movie list: 78 films, in diary order (James's picks, then Kate's). Data from TMDB, fetched 2026-12-21.
+// The movie list: 78 films (James's picks, then Kate's). The site shows them alphabetically. Data from TMDB, fetched 2026-12-21.
 // Rules:
 //  - Each movie needs a unique, permanent `id`. Saved dates and notes are tied to the id,
-//    so don't change an id after you start logging. Reordering movies is safe.
-//  - `theme` must match a theme id below. It is a label only; the book follows the order of this list.
+//    so don't change an id after you start logging. Order here doesn't matter: the site sorts by title.
+//  - `theme` must match a theme id below. It is a label only.
 //  - `meta` is year · runtime · TMDB audience score. `pick` is who put it on the list (not shown).
 window.DIARY = {
   themes: [

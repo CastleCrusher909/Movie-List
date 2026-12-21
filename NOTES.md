@@ -33,7 +33,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Right page:** the date is handwritten on the "Date watched" line; click it to pick a date. Below it are notes on the ruled lines (autosaves), a "✓ Watched today" / "Unmark" button, and the WATCHED stamp.
 - **Phone layout:** on screens narrower than 760px, or tall and narrow, the book shows one page at a time. Tap the right half to go forward and the left half to go back, or swipe.
 - **Movie data** is in `public/js/movies.js`: 78 real films (James's 44, then Kate's 34), pulled from TMDB on 2026-12-21 and baked into the file (the site makes no TMDB calls). Ids are title slugs (e.g. `pulp-fiction`) and must not change once logging starts.
-  - **Order:** the book, List and Wall follow the order of `movies.js`, not themes (James, 2026-12-21). He may reorder later; reordering is safe.
+  - **Order:** the book, List and Wall are alphabetical by title, ignoring a leading The/A/An (James's sister's idea, 2026-12-21). Numbers like 12 Angry Men and 1917 come first. Order in `movies.js` doesn't matter.
   - **Themes are labels only:** Drama, Crime, Thrillers, Comedy & Romance, Action & Adventure, Sci-Fi, War. Claude assigned them; James can change any.
   - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
   - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
@@ -54,7 +54,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - **Wall:** the posters, a filter bar at the top (same All / To watch / Watched, theme and search as the List, and the two stay in sync), plus the **− | +** zoom pill. The movie popup's ‹ › steps through only the posters showing. Zooming animates: each poster on screen glides and resizes from its old spot to its new one, and newly visible posters fade in. Default posters per row: 9 on desktop, 5 on tablet, 3 on phone (James, 2026-12-21). Zoom changes it: up to 10 on desktop, 6 on tablet, 4 on phone. It's remembered on each device, and trackpad pinch and phone pinch also work.
   - Watched posters are grayed out, and hovering shows the watched date.
   - Clicking a poster opens it in the book.
-- **List ("The List"):** one plain list in diary order, not grouped. No dates.
+- **List ("The List"):** one plain list in alphabetical order, not grouped. No dates.
   - Optional filters: All / To watch / Watched, an "All themes" dropdown, and search.
   - Watched rows are grayed out.
   - The ✓ circle toggles watched, and **only that row updates in place**. Nothing re-renders or moves; the progress bar and that movie's Wall poster update too.

@@ -34,8 +34,10 @@
     </g></svg>`;
 
   /* ---------- data ---------- */
-  // the book follows the order of movies.js; the theme is only a label
-  const ordered = movies.slice();
+  // alphabetical by title, ignoring a leading "The", "A" or "An" (so The Matrix sits under M);
+  // the theme is only a label
+  const sortKey = (t) => t.replace(/^(the|a|an)\s+/i, '').toLowerCase();
+  const ordered = movies.slice().sort((x, y) => sortKey(x.title).localeCompare(sortKey(y.title), 'en', { numeric: true }));
   ordered.forEach((m, i) => { m.no = i + 1; m.idx = i; });
   const themeName = Object.fromEntries(themes.map((t) => [t.id, t.name]));
   const state = { entries: {}, activity: [] };
