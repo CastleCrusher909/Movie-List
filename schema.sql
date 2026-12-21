@@ -30,3 +30,26 @@ CREATE TABLE IF NOT EXISTS suggestions (
   who   TEXT NOT NULL DEFAULT '',   -- device · browser · rough location
   at    TEXT NOT NULL               -- ISO time
 );
+
+-- Ranked-choice movie polls. Anyone starts one and texts the link around.
+-- options: JSON array of {id, movieId?, tmdb?, title, year?, poster?, summary?}
+CREATE TABLE IF NOT EXISTS polls (
+  id          TEXT PRIMARY KEY,     -- short random id, used in the link (/?poll=id)
+  title       TEXT NOT NULL,
+  options     TEXT NOT NULL,
+  owner_token TEXT NOT NULL,        -- kept on the creator's device; needed to close, reopen or delete
+  closed_at   TEXT,
+  who         TEXT NOT NULL DEFAULT '',
+  at          TEXT NOT NULL
+);
+
+-- One ballot per person per poll, keyed by name (case-insensitive), so voting again under the same name replaces it.
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id  TEXT NOT NULL,
+  name_key TEXT NOT NULL,           -- lower(name)
+  name     TEXT NOT NULL,
+  ranking  TEXT NOT NULL,           -- JSON array of option ids, 1st choice first
+  who      TEXT NOT NULL DEFAULT '',
+  at       TEXT NOT NULL,
+  PRIMARY KEY (poll_id, name_key)
+);

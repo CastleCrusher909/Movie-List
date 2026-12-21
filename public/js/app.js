@@ -348,6 +348,368 @@
     activityStale = true;
   });
 
+  /* ---------- polls: ranked-choice votes on what to watch. Anyone starts one and texts the link around ---------- */
+  const pollModal = document.getElementById('pollModal');
+  const pollCard = document.getElementById('pollCard');
+  const movieOf = Object.fromEntries(ordered.map((m) => [m.id, m]));
+  const listByTmdb = Object.fromEntries(ordered.filter((m) => m.tmdb).map((m) => [m.tmdb, m]));
+  const pollLink = (id) => `${location.origin}/?poll=${id}`;
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  };
+  const yearOf = (m) => (m.meta || '').slice(0, 4);
+  const posterUrl = (p, size = 'w185') => (p ? `https://image.tmdb.org/t/p/${size}${p}` : '');
+  // everything we know about a poll option, whether it's on our list or not
+  function optInfo(o) {
+    const m = o.movieId && movieOf[o.movieId];
+    if (m) return { ...m, year: yearOf(m), onList: true };
+    return { title: o.title, poster: posterUrl(o.poster, 'w342'), year: o.year || '', meta: o.year || '', summary: o.summary || '', tmdb: o.tmdb, onList: false };
+  }
+  const thumb = (info) => `<span class="p-thumb" style="${info.poster ? `background-image:url('${encodeURI(info.poster)}')` : ''}">${info.poster ? '' : esc(info.title.slice(0, 1))}</span>`;
+  const pollDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+  let poll = null;        // { poll, ballots, result } for the open poll
+  let ranking = [];       // option ids in the order this person tapped them
+  let draft = null;       // the poll being made: { title, options: [...], tab, q }
+  let pollBack = null;    // what Back does on the info screen
+  const show = (html) => { pollCard.innerHTML = html; pollCard.scrollTop = 0; };
+  const pmsg = (t, err = true) => { const el = pollCard.querySelector('.p-msg'); if (el) { el.textContent = t; el.classList.toggle('err', err); } };
+
+  function openPolls(id) {
+    pollModal.classList.add('open');
+    if (id) openPoll(id); else showPollList();
+  }
+  function closePolls() {
+    pollModal.classList.remove('open');
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  }
+
+  // ----- list of polls -----
+  async function showPollList() {
+    show(`<h2>Movie polls</h2>
+      <p>Can’t agree on a movie? Start a poll, text everyone the link, and each person ranks their picks. Ranked choice finds the movie the most people are happy with.</p>
+      <button type="button" class="p-new" data-act="new">+ Start a poll</button>
+      <ul class="act-list p-list"><li class="empty-act">Loading…</li></ul>
+      <div class="actions"><button type="button" data-act="close">Close</button></div>`);
+    const r = await api('/api/polls');
+    const ul = pollCard.querySelector('.p-list');
+    if (!ul) return;
+    if (!r.ok) { ul.innerHTML = '<li class="empty-act">Couldn’t load the polls. Try again.</li>'; return; }
+    const polls = r.data.polls || [];
+    ul.innerHTML = polls.length ? polls.map((p) => `<li><button type="button" class="p-row" data-open="${esc(p.id)}">
+        <span class="p-rt">${esc(p.title)}</span>
+        <span class="p-rm"><span class="p-state ${p.closedAt ? 'closed' : ''}">${p.closedAt ? 'Closed' : 'Open'}</span> ${p.movies} movies · ${p.votes} ${p.votes === 1 ? 'vote' : 'votes'} · ${esc(pollDate(p.at))}</span>
+      </button></li>`).join('') : '<li class="empty-act">No polls yet. Start the first one!</li>';
+  }
+
+  // ----- making a poll -----
+  function showCreate() {
+    if (!draft) draft = { title: '', options: [], tab: 'list', q: '' };
+    show(`<h2>Start a poll</h2>
+      <input class="p-in" id="pTitle" maxlength="80" placeholder="Poll name, like “Friday movie night”" value="${esc(draft.title)}" aria-label="Poll name">
+      <div class="p-picked"></div>
+      <div class="p-tabs" role="tablist">
+        <button type="button" data-tab="list" class="${draft.tab === 'list' ? 'on' : ''}">From our list</button>
+        <button type="button" data-tab="other" class="${draft.tab === 'other' ? 'on' : ''}">Any other movie</button>
+      </div>
+      <input class="p-in p-find" id="pFind" autocomplete="off" value="${esc(draft.q)}" placeholder="${draft.tab === 'list' ? 'Search our 78 movies' : 'Search for any movie'}" aria-label="Search movies">
+      <ul class="p-results"></ul>
+      <div class="p-msg" role="status"></div>
+      <div class="actions"><button type="button" data-act="list">Back</button><button type="button" class="primary" data-act="create">Create poll</button></div>`);
+    renderPicked();
+    renderResults();
+  }
+  const keyOf = (o) => (o.movieId ? `m:${o.movieId}` : o.tmdb ? `t:${o.tmdb}` : `n:${o.title.toLowerCase()}`);
+  const inDraft = (o) => draft.options.some((x) => keyOf(x) === keyOf(o));
+  function renderPicked() {
+    const el = pollCard.querySelector('.p-picked');
+    if (!el) return;
+    const n = draft.options.length;
+    el.innerHTML = `<div class="p-h">In this poll <span>(${n})</span></div>${n ? `<ul class="p-chips">${draft.options.map((o, i) => `<li>${thumb(optInfo(o))}<span>${esc(o.title)}</span><button type="button" data-unpick="${i}" aria-label="Take ${esc(o.title)} out">✕</button></li>`).join('')}</ul>` : '<div class="p-none">No movies yet. Add some below.</div>'}`;
+  }
+  let searchTimer = 0;
+  let searchSeq = 0;
+  const searchHits = {};  // query -> TMDB results
+  function resultRow(o, idx) {
+    const info = optInfo(o);
+    const added = inDraft(o);
+    return `<li><button type="button" class="p-res ${added ? 'added' : ''}" data-pick="${idx}">${thumb(info)}
+      <span class="p-rt">${esc(info.title)}${info.year ? ` <em>${esc(info.year)}</em>` : ''}${info.onList && draft.tab === 'other' ? ' <span class="p-tag">on our list</span>' : ''}</span>
+      <span class="p-plus">${added ? '✓' : '+'}</span></button></li>`;
+  }
+  let shown = [];  // options offered in the results list right now
+  function renderResults() {
+    const ul = pollCard.querySelector('.p-results');
+    if (!ul) return;
+    const q = draft.q.trim().toLowerCase();
+    if (draft.tab === 'list') {
+      shown = ordered.filter((m) => !q || m.title.toLowerCase().includes(q)).map((m) => ({ movieId: m.id, title: m.title }));
+      ul.innerHTML = shown.length ? shown.map(resultRow).join('') : '<li class="p-empty">No movie on our list matches. Try “Any other movie”.</li>';
+      return;
+    }
+    if (q.length < 2) { shown = []; ul.innerHTML = '<li class="p-empty">Type a title to search every movie.</li>'; return; }
+    const hits = searchHits[q];
+    const typed = { title: draft.q.trim().replace(/\s+/g, ' ') };
+    if (!hits) { shown = [typed]; ul.innerHTML = '<li class="p-empty">Searching…</li>'; return; }
+    shown = hits.map((h) => (listByTmdb[h.tmdb] ? { movieId: listByTmdb[h.tmdb].id, title: listByTmdb[h.tmdb].title } : h));
+    shown.push(typed);
+    ul.innerHTML = shown.slice(0, -1).map(resultRow).join('')
+      + `<li><button type="button" class="p-res typed ${inDraft(typed) ? 'added' : ''}" data-pick="${shown.length - 1}"><span class="p-thumb">“</span><span class="p-rt">Just add “${esc(typed.title)}”</span><span class="p-plus">${inDraft(typed) ? '✓' : '+'}</span></button></li>`;
+  }
+  function searchOther() {
+    clearTimeout(searchTimer);
+    const q = draft.q.trim().toLowerCase();
+    renderResults();
+    if (q.length < 2 || searchHits[q]) return;
+    const seq = ++searchSeq;
+    searchTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const d = r.ok ? await r.json() : { results: [] };
+        searchHits[q] = d.results || [];
+      } catch { searchHits[q] = []; }
+      if (seq === searchSeq) renderResults();
+    }, 350);
+  }
+  async function createPoll(btn) {
+    draft.title = (pollCard.querySelector('#pTitle')?.value || '').trim();
+    if (!draft.title) { pmsg('Give the poll a name first.'); pollCard.querySelector('#pTitle').focus(); return; }
+    if (draft.options.length < 2) { pmsg('Add at least 2 movies.'); return; }
+    btn.disabled = true;
+    const r = await api('/api/polls', { method: 'POST', body: JSON.stringify({ title: draft.title, options: draft.options }) });
+    btn.disabled = false;
+    if (!r.ok) { pmsg(r.data.error || 'Couldn’t make the poll. Try again.'); return; }
+    store.set(`pollOwner:${r.data.poll.id}`, r.data.ownerToken);
+    draft = null;
+    poll = { poll: r.data.poll, ballots: [], result: { rounds: [], winner: null, tie: null } };
+    showShare(true);
+  }
+
+  // ----- sharing -----
+  function showShare(fresh = false) {
+    const url = pollLink(poll.poll.id);
+    show(`<h2>${fresh ? 'Poll ready!' : 'Share this poll'}</h2>
+      <p>Text this link to everyone who’s voting. They’ll rank the movies, and ranked choice picks the winner.</p>
+      <div class="p-link"><input readonly value="${esc(url)}" aria-label="Poll link"><button type="button" data-act="copy">Copy</button></div>
+      ${navigator.share ? '<button type="button" class="p-new" data-act="share">Share…</button>' : ''}
+      <div class="p-msg" role="status"></div>
+      <div class="actions"><button type="button" data-act="back-poll">Back</button><button type="button" class="primary" data-act="vote">${fresh ? 'Vote now' : 'Go to the poll'}</button></div>`);
+  }
+
+  // ----- one poll: vote or see results -----
+  async function openPoll(id) {
+    show('<h2>Loading…</h2><div class="actions"><button type="button" data-act="close">Close</button></div>');
+    const r = await api(`/api/polls/${encodeURIComponent(id)}`);
+    if (!r.ok) {
+      show(`<h2>Poll not found</h2><p>This poll may have been deleted. Check the link, or see the other polls.</p>
+        <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" class="primary" data-act="close">Close</button></div>`);
+      return;
+    }
+    poll = r.data;
+    const mine = store.get(`pollVoted:${id}`);
+    const myBallot = mine && poll.ballots.find((b) => b.name.toLowerCase() === mine.toLowerCase());
+    if (poll.poll.closedAt || myBallot) showResults(); else showVote();
+  }
+  const isOwnerOf = (id) => !!store.get(`pollOwner:${id}`);
+  const kicker = () => `<div class="p-kick">${poll.poll.closedAt ? 'CLOSED' : 'OPEN'} POLL · ${poll.poll.options.length} MOVIES · ${poll.ballots.length} ${poll.ballots.length === 1 ? 'VOTE' : 'VOTES'}</div>`;
+
+  function showVote() {
+    const mine = store.get(`pollVoted:${poll.poll.id}`);
+    const prev = mine && poll.ballots.find((b) => b.name.toLowerCase() === mine.toLowerCase());
+    if (prev && !ranking.length) ranking = prev.ranking.slice();
+    show(`${kicker()}<h2>${esc(poll.poll.title)}</h2>
+      <p>Tap the movies in the order you’d want to watch them, favorite first. Rank as many as you like. Tap <b>i</b> to read about one.</p>
+      <ul class="p-opts">${poll.poll.options.map((o) => {
+        const info = optInfo(o);
+        return `<li><button type="button" class="p-opt" data-rank="${esc(o.id)}">
+            <span class="p-post" style="${info.poster ? `background-image:url('${encodeURI(info.poster)}')` : ''}">${info.poster ? '' : `<span>${esc(info.title)}</span>`}<span class="p-badge"></span></span>
+            <span class="p-ot">${esc(info.title)}</span>${info.year ? `<span class="p-oy">${esc(info.year)}</span>` : ''}
+          </button><button type="button" class="p-info" data-info="${esc(o.id)}" aria-label="About ${esc(info.title)}">i</button></li>`;
+      }).join('')}</ul>
+      <div class="p-order"></div>
+      <div class="p-namerow"><input class="p-in" id="pName" maxlength="30" placeholder="Your name" value="${esc(mine || store.get('pollName'))}" aria-label="Your name"></div>
+      <div class="p-msg" role="status"></div>
+      <div class="actions"><button type="button" data-act="list">All polls</button>${poll.ballots.length && mine ? '<button type="button" data-act="results">Results</button>' : ''}<button type="button" class="primary" data-act="cast">${prev ? 'Update vote' : 'Vote'}</button></div>`);
+    renderRanking();
+  }
+  function renderRanking() {
+    pollCard.querySelectorAll('.p-opt').forEach((b) => {
+      const i = ranking.indexOf(b.dataset.rank);
+      b.classList.toggle('ranked', i >= 0);
+      b.querySelector('.p-badge').textContent = i >= 0 ? String(i + 1) : '';
+    });
+    const el = pollCard.querySelector('.p-order');
+    if (!el) return;
+    const t = (id) => optInfo(poll.poll.options.find((o) => o.id === id)).title;
+    el.innerHTML = ranking.length
+      ? `<span class="p-h">Your order</span> ${ranking.map((id, i) => `<span class="p-o"><b>${i + 1}</b> ${esc(t(id))}</span>`).join('')} <button type="button" class="p-clear" data-act="clear">Clear</button>`
+      : '<span class="p-h">Your order</span> <span class="p-none">Nothing ranked yet.</span>';
+  }
+  async function castVote(btn) {
+    const name = (pollCard.querySelector('#pName')?.value || '').replace(/\s+/g, ' ').trim();
+    if (!ranking.length) { pmsg('Tap at least one movie to rank it.'); return; }
+    if (!name) { pmsg('Type your name so everyone knows who voted.'); pollCard.querySelector('#pName').focus(); return; }
+    const mine = store.get(`pollVoted:${poll.poll.id}`);
+    const taken = poll.ballots.find((b) => b.name.toLowerCase() === name.toLowerCase());
+    if (taken && (!mine || mine.toLowerCase() !== name.toLowerCase())
+        && !confirm(`${taken.name} already voted in this poll. Replace ${taken.name}’s vote with this one?`)) return;
+    btn.disabled = true;
+    const r = await api(`/api/polls/${poll.poll.id}`, { method: 'POST', body: JSON.stringify({ name, ranking }) });
+    btn.disabled = false;
+    if (!r.ok) { pmsg(r.data.error || 'Couldn’t save your vote. Try again.'); return; }
+    store.set('pollName', name);
+    store.set(`pollVoted:${poll.poll.id}`, name);
+    poll = r.data;
+    ranking = [];
+    showResults(true);
+  }
+
+  function showInfo(optId) {
+    const o = poll.poll.options.find((x) => x.id === optId);
+    if (!o) return;
+    const m = optInfo(o);
+    show(`<div class="p-kick">${m.onList ? `ON OUR LIST · NO. ${pad(m.no)}` : 'NOT ON OUR LIST'}</div>
+      <div class="p-about">
+        <div class="p-big" style="${m.poster ? `background-image:url('${encodeURI(m.poster)}')` : ''}"></div>
+        <div class="p-meta">
+          <h2>${esc(m.title)}</h2>
+          ${m.meta ? `<div class="mmeta type">${esc(m.meta)}</div>` : ''}
+          ${m.onList ? credits(m) : ''}
+          <div class="mact">${m.trailer ? `<a class="trailer type" href="${encodeURI(m.trailer)}" target="_blank" rel="noopener">▶ TRAILER</a>` : ''}
+            <div class="watch" data-watch="${esc(String(m.tmdb || ''))}">${watchHtml(m.tmdb)}</div></div>
+        </div>
+      </div>
+      ${m.summary ? `<p class="p-sum">${esc(m.summary)}</p>` : ''}
+      ${!m.onList && m.tmdb ? `<a class="p-tmdb" href="https://www.themoviedb.org/movie/${m.tmdb}" target="_blank" rel="noopener">More on TMDB</a>` : ''}
+      <div class="actions"><button type="button" class="primary" data-act="info-back">Back to the poll</button></div>`);
+    if (m.tmdb) loadWatch([{ tmdb: m.tmdb }]);
+  }
+
+  // ----- results -----
+  function showResults(justVoted = false) {
+    const { result, ballots } = poll;
+    const closed = !!poll.poll.closedAt;
+    const opt = Object.fromEntries(poll.poll.options.map((o) => [o.id, o]));
+    const t = (id) => esc(optInfo(opt[id]).title);
+    const list = (ids) => ids.map(t).join(ids.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ', and $1');
+    let head;
+    if (!ballots.length) head = '<div class="p-win none">No votes yet.</div>';
+    else if (result.winner) {
+      const w = optInfo(opt[result.winner]);
+      head = `<div class="p-win">${w.poster ? `<span class="p-wp" style="background-image:url('${encodeURI(w.poster)}')"></span>` : ''}
+        <div><div class="p-wk">${closed ? 'THE WINNER' : 'WINNING SO FAR'}</div><div class="p-wt">${esc(w.title)}</div></div></div>`;
+    } else head = `<div class="p-win none"><div><div class="p-wk">${closed ? 'IT’S A TIE' : 'TIED SO FAR'}</div><div class="p-wt small">${list(result.tie || [])}</div></div></div>`;
+
+    const rounds = ballots.length ? result.rounds.map((rd, i) => {
+      const ids = Object.keys(rd.counts).sort((a, b) => rd.counts[b] - rd.counts[a]);
+      const max = Math.max(1, rd.active);
+      const last = i === result.rounds.length - 1;
+      let note;
+      if (last && result.winner) note = `${t(result.winner)} has ${rd.counts[result.winner]} of ${rd.active} ${rd.active === 1 ? 'vote' : 'votes'}${result.rounds.length > 1 || rd.counts[result.winner] * 2 > rd.active ? ', more than half' : ''}.`;
+      else if (last) note = 'Nobody can be knocked out without a tie, so it’s a tie.';
+      else {
+        note = `Nobody has more than half, so ${list(rd.out)} ${rd.out.length > 1 ? 'are' : 'is'} knocked out. Those ballots move to their next choice.`;
+        const low = Math.min(...ids.map((id) => rd.counts[id]));
+        const tied = ids.filter((id) => rd.counts[id] === low);
+        if (low > 0 && tied.length > rd.out.length) note += ` (${list(tied)} were tied for last. ${list(rd.out)} ranked lowest across everyone’s ballots.)`;
+      }
+      return `<div class="p-round"><div class="p-rh">Round ${i + 1}</div>
+        ${ids.map((id) => `<div class="p-bar ${rd.out.includes(id) ? 'out' : ''} ${last && id === result.winner ? 'win' : ''}">
+          <span class="p-bt">${t(id)}</span><span class="p-bw"><span style="width:${(rd.counts[id] / max) * 100}%"></span></span><span class="p-bn">${rd.counts[id]}</span></div>`).join('')}
+        <div class="p-note">${note}</div></div>`;
+    }).join('') : '';
+
+    const owner = isOwnerOf(poll.poll.id);
+    show(`${kicker()}<h2>${esc(poll.poll.title)}</h2>
+      ${justVoted ? '<div class="p-msg ok">Your vote is in! Here’s how it stands.</div>' : ''}
+      ${head}
+      ${rounds ? `<div class="p-rounds">${rounds}</div>` : ''}
+      ${ballots.length ? `<details class="p-ballots"><summary>Everyone’s ballots (${ballots.length})</summary><ul>${ballots.map((b) => `<li><b>${esc(b.name)}</b> ${b.ranking.map((id, i) => `<span>${i + 1}. ${t(id)}</span>`).join(' ')}</li>`).join('')}</ul></details>` : ''}
+      ${owner ? `<div class="p-owner"><span>You started this poll.</span><button type="button" data-act="${closed ? 'reopen' : 'end'}">${closed ? 'Reopen voting' : 'Close voting'}</button><button type="button" class="danger" data-act="delete">Delete poll</button></div>` : ''}
+      ${!justVoted ? '<div class="p-msg" role="status"></div>' : ''}
+      <div class="actions"><button type="button" data-act="list">All polls</button><button type="button" data-act="share-link">Share</button>${closed ? '' : '<button type="button" class="primary" data-act="vote">Change my vote</button>'}</div>`);
+  }
+  async function ownerAction(kind, btn) {
+    const id = poll.poll.id;
+    const headers = { 'X-Owner': store.get(`pollOwner:${id}`) };
+    if (kind === 'delete') {
+      if (!confirm(`Delete “${poll.poll.title}” and all its votes? This can’t be undone.`)) return;
+      btn.disabled = true;
+      const r = await api(`/api/polls/${id}`, { method: 'DELETE', headers });
+      if (!r.ok) { btn.disabled = false; pmsg(r.data.error || 'Couldn’t delete it. Try again.'); return; }
+      showPollList();
+      return;
+    }
+    btn.disabled = true;
+    const r = await api(`/api/polls/${id}`, { method: 'PATCH', headers, body: JSON.stringify({ closed: kind === 'end' }) });
+    btn.disabled = false;
+    if (!r.ok) { pmsg(r.data.error || 'Couldn’t change that. Try again.'); return; }
+    poll = r.data;
+    showResults();
+  }
+
+  document.getElementById('pollBtn').onclick = () => openPolls();
+  pollModal.addEventListener('click', async (e) => {
+    if (e.target === pollModal) { closePolls(); return; }
+    const b = e.target.closest('button, [data-open]');
+    if (!b) return;
+    if (b.dataset.open) { ranking = []; openPoll(b.dataset.open); return; }
+    if (b.dataset.tab) { draft.title = pollCard.querySelector('#pTitle').value; draft.tab = b.dataset.tab; draft.q = ''; showCreate(); pollCard.querySelector('#pFind').focus(); return; }
+    if (b.dataset.pick !== undefined) {
+      const o = shown[Number(b.dataset.pick)];
+      if (!o) return;
+      if (inDraft(o)) draft.options = draft.options.filter((x) => keyOf(x) !== keyOf(o));
+      else if (draft.options.length >= 20) { pmsg('A poll can have up to 20 movies.'); return; }
+      else draft.options.push(o);
+      pmsg('');
+      renderPicked(); renderResults();
+      return;
+    }
+    if (b.dataset.unpick !== undefined) { draft.options.splice(Number(b.dataset.unpick), 1); renderPicked(); renderResults(); return; }
+    if (b.dataset.rank) {
+      const id = b.dataset.rank;
+      ranking = ranking.includes(id) ? ranking.filter((x) => x !== id) : [...ranking, id];
+      pmsg('');
+      renderRanking();
+      return;
+    }
+    if (b.dataset.info) { pollBack = showVote; showInfo(b.dataset.info); return; }
+    switch (b.dataset.act) {
+      case 'close': closePolls(); break;
+      case 'list': ranking = []; showPollList(); break;
+      case 'new': draft = null; showCreate(); pollCard.querySelector('#pTitle').focus(); break;
+      case 'create': createPoll(b); break;
+      case 'copy': {
+        const input = pollCard.querySelector('.p-link input');
+        try { await navigator.clipboard.writeText(input.value); pmsg('Link copied. Paste it into a text!', false); }
+        catch { input.select(); pmsg('Select the link and copy it.', false); }
+        break;
+      }
+      case 'share': try { await navigator.share({ title: poll.poll.title, text: `Vote on “${poll.poll.title}” in the Family Movie Diary`, url: pollLink(poll.poll.id) }); } catch { /* cancelled */ } break;
+      case 'share-link': showShare(); break;
+      case 'back-poll': showResults(); break;
+      case 'vote': ranking = []; showVote(); break;
+      case 'results': ranking = []; showResults(); break;
+      case 'clear': ranking = []; renderRanking(); break;
+      case 'cast': castVote(b); break;
+      case 'info-back': (pollBack || showVote)(); renderRanking(); break;
+      case 'end': case 'reopen': case 'delete': ownerAction(b.dataset.act, b); break;
+      default: break;
+    }
+  });
+  pollModal.addEventListener('input', (e) => {
+    if (e.target.id === 'pFind') { draft.q = e.target.value; if (draft.tab === 'list') renderResults(); else searchOther(); }
+    if (e.target.id === 'pTitle') draft.title = e.target.value;
+  });
+  pollModal.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'pName') { e.preventDefault(); const b = pollCard.querySelector('[data-act="cast"]'); if (b) castVote(b); }
+    if (e.key === 'Enter' && e.target.id === 'pTitle') { e.preventDefault(); pollCard.querySelector('#pFind')?.focus(); }
+  });
+  // opened from a texted link: /?poll=abcd2345
+  const linkedPoll = new URLSearchParams(location.search).get('poll');
+  if (linkedPoll && /^[a-z0-9]{8}$/.test(linkedPoll)) openPolls(linkedPoll);
+
   /* ---------- navigation ---------- */
   let cur = 0;          // leaves flipped
   let view = 'R';       // phone: which page of the spread is showing
@@ -451,6 +813,7 @@
     if (trailerOpen()) { if (e.key === 'Escape') closeTrailer(); return; }
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
     if (sugModal.classList.contains('open')) { if (e.key === 'Escape') closeSuggest(); return; }
+    if (pollModal.classList.contains('open')) { if (e.key === 'Escape') closePolls(); return; }
     if (peekOpen()) {
       if (e.key === 'Escape') closePeek();
       else if (!(e.target.closest && e.target.closest('input, textarea'))) {

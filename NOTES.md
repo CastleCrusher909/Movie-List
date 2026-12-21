@@ -121,3 +121,12 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-21: Link preview card for texting the link. Where-to-watch logos on every movie page.
 - 2026-12-21: Wiped all test data from the live database (entries, activity, suggestions) before sharing. Phones no longer show the edge view-switch buttons (they looked like page-turn arrows); the top pill switches views there.
 - 2026-12-21: Phones: labeled ‹ LIST and WALL › buttons beside OPEN on the cover; the wall note now points at WALL ›.
+
+## Movie polls (added 2026-12-21)
+- **VOTE** button in the top bar opens the polls. Anyone can start one: give it a name, add 2–20 movies from our list or any other movie (searched on TMDB through `/api/search`, or just typed), then text the link (`/?poll=abcd2345`).
+- Voting: tap movies in order (1st, 2nd, …), rank as many as you like, type your name. Same name = replaces that person's ballot (a different device asks first). `i` on a movie shows its details; list movies get the trailer and where-to-watch, other movies get poster, year, summary and where-to-watch.
+- Results are ranked choice (instant runoff), shown round by round, plus everyone's ballots. A device sees results after it votes; closed polls always show results. Last-place ties are broken by overall ranking points (a 1st counts most); if still tied, they all go out; if that would empty the race, it's a tie. Counting code: `src/irv.js`.
+- The creator's device keeps a token (localStorage `pollOwner:<id>`) to close, reopen or delete the poll. Another device can't.
+- Tables `polls` and `poll_votes` (schema.sql). Polls don't appear in Recent activity.
+- 2026-12-21: Movie polls with ranked-choice voting.
+

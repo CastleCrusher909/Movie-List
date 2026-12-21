@@ -29,6 +29,7 @@
   <button data-view="list">LIST</button><button data-view="book" class="on">BOOK</button><button data-view="wall">WALL</button>
 </nav>
 <div class="auth">
+  <button id="pollBtn" aria-label="Movie polls">VOTE</button>
   <button id="suggestBtn" aria-label="Suggest a movie"><span class="long">SUGGEST</span><span class="short" aria-hidden="true">+</span></button>
   <button id="activityBtn"><span class="long">RECENT </span>ACTIVITY</button>
 </div>
@@ -114,6 +115,10 @@
     <ul class="act-list sug-list" id="sugList"></ul>
     <div class="actions"><button type="button" id="sugClose">Close</button></div>
   </div>
+</div>
+
+<div class="modal" id="pollModal" role="dialog" aria-modal="true" aria-label="Movie polls">
+  <div class="card act poll" id="pollCard"></div>
 </div>
 
 <div class="modal" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="actTitle">
