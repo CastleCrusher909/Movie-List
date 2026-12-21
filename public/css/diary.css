@@ -381,12 +381,10 @@
   .zoom button:disabled{opacity:.3;cursor:default;background:none}
   .zsep{width:1px;height:16px;background:rgba(217,177,95,.3)}
 
+  /* phones: no edge view-switch buttons. They looked just like the page-turn arrows;
+     the LIST · BOOK · WALL pill at the top switches views, the bottom arrows and swipes turn pages. */
   @media (max-width:640px){
-    .edge{gap:0;padding:0}
-    .edge.left{left:3px}
-    .edge.right{right:3px}
-    .edge .chev{width:34px;height:34px;font-size:20px;background:rgba(18,11,9,.75)}
-    .edge .lbl{display:none}
+    .edge,.edge[hidden]{display:none}
   }
 
   /* theme dropdown on the List */
