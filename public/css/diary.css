@@ -153,6 +153,9 @@
   /* closed cover: only the OPEN button, centred; open book: ‹ CONTENTS › */
   .ui.closed #prev,.ui.closed #next,.ui.closed #toContents{display:none}
   .ui:not(.closed) #openBook{display:none}
+  /* phones: on the closed cover, labeled LIST and WALL buttons sit either side of OPEN (no edge buttons there) */
+  .ui .cover-nav{display:none}
+  @media (max-width:640px){ .ui.closed .cover-nav{display:inline-flex;align-items:center} }
   .ui button.open-btn{background:linear-gradient(100deg,#b98a3a,#f3d58c);border:0;color:#24150d;padding:0 26px;letter-spacing:.25em}
   .ui button.open-btn:hover{filter:brightness(1.08);background:linear-gradient(100deg,#b98a3a,#f3d58c)}
 
@@ -475,9 +478,11 @@
   .wall-hint .wh-wide{position:fixed;right:46px;top:calc(50% - 150px);display:flex;flex-direction:column;align-items:flex-end;animation:hintBob 2.4s ease-in-out infinite}
   .wall-hint .wh-wide .txt{font-size:30px;text-align:right;transform:rotate(-6deg)}
   .wall-hint .wh-wide .arr{width:32px;height:48px;margin-right:10px}
-  .wall-hint .wh-phone{display:none;position:fixed;left:128px;top:46px;align-items:flex-end;gap:4px;animation:hintBob 2.4s ease-in-out infinite}
-  .wall-hint .wh-phone .txt{font-size:26px;transform:rotate(-3deg);margin-bottom:-6px}
-  .wall-hint .wh-phone .arr{width:28px;height:32px}
+  /* phones: just above the WALL › button next to OPEN, arrow curving down to it */
+  .wall-hint .wh-phone{display:none;position:fixed;right:22px;bottom:calc(max(1.6vh, env(safe-area-inset-bottom)) + 38px);flex-direction:column;align-items:flex-end;animation:hintBob 2.4s ease-in-out infinite}
+  .wall-hint .wh-phone .txt{font-size:24px;transform:rotate(-4deg)}
+  /* the bar is centred, so WALL › sits a fixed ~72px right of centre: aim the arrow there on any phone width */
+  .wall-hint .wh-phone .arr{width:20px;height:30px;margin-right:calc(50vw - 72px - 22px - 12px)}
   @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
   /* laptops and up: beside the WALL button. Phones: under the top bar, pointing at the WALL tab.
      Tablet-size screens have no clear spot (the cover fills the gaps), so the note is skipped there. */

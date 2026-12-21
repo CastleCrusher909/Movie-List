@@ -764,6 +764,7 @@
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
   });
+  document.querySelectorAll('[data-go-view]').forEach((b) => { b.onclick = () => setView(b.dataset.goView); });
   edgeL.onclick = () => setView(edgeL.dataset.go);
   edgeR.onclick = () => setView(edgeR.dataset.go);
 
