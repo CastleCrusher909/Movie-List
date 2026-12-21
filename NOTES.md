@@ -94,8 +94,8 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: Wall zoom confirmed smooth by James. New pop-forward view: clicking a poster on the Wall or a row in the List no longer jumps to the book. The view blurs behind (backdrop-filter) and that movie's two diary pages grow out of the clicked poster.
   - The pages are fully editable there: watched today, unmark, date picker, notes. Changes sync to the book's copy, the list and the wall (entries render into every `.entry[data-id]` host).
   - ‹ › arrows and the keyboard ← → step through movies; on the List they follow the current filters.
-  - Close (button, Esc, or clicking the blurred area) shrinks the pages back into the poster. "Open in the book" jumps to that page in the diary.
-  - Phones: the two pages stack vertically and scroll, with the Close and Open in the book buttons pinned at the bottom.
+  - Close (button, Esc, or clicking the blurred area) shrinks the pages back into the poster. (The "Open in the book" button was removed 2026-12-21, per James: the popup already does everything the book page does.)
+  - Phones: the two pages stack vertically and scroll, with the Close button pinned at the bottom.
 - 2026-12-20: Pop-forward background blur reduced from 14px to 7px (dim .55 → .5) so the List/Wall shows through more.
 - 2026-12-20: LIVE at https://family-movie-diary.pages.dev (Cloudflare Pages project `family-movie-diary`, production branch main; D1 `movie-diary` id in wrangler.toml).
   - Deployed with `npm run deploy`, which runs `wrangler pages deploy public`. Cloudflare isn't connected to GitHub, so pushing does NOT redeploy: run the deploy after changes.

@@ -707,11 +707,6 @@
   edgeL.onclick = () => setView(edgeL.dataset.go);
   edgeR.onclick = () => setView(edgeR.dataset.go);
 
-  function openInBook(id) {
-    goPage(pageOfMovie[id]);
-    setView('book');
-  }
-
   document.getElementById('statusSeg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-status]'); if (!b) return;
     filters.status = b.dataset.status;
@@ -827,13 +822,6 @@
   peekPrev.onclick = () => stepPeek(-1);
   peekNext.onclick = () => stepPeek(1);
   document.getElementById('peekClose').onclick = closePeek;
-  document.getElementById('peekBook').onclick = () => {
-    const id = peekId;
-    peek.classList.remove('open'); peek.hidden = true; peekSpread.innerHTML = ''; peekId = null;
-    panes[currentView].inert = false;
-    renderEntry(id);
-    openInBook(id);
-  };
   peek.addEventListener('click', (e) => { if (e.target === peek || e.target.classList.contains('peek-stage')) closePeek(); });
   addEventListener('resize', () => { if (peekOpen()) peekSize(); });
 
