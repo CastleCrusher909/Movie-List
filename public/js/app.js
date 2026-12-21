@@ -388,7 +388,33 @@
   const CONTENTS = 2;
   document.getElementById('toContents').onclick = () => goPage(CONTENTS);
 
+  /* ---------- trailer popup: plays the YouTube trailer over the page instead of opening a new tab ---------- */
+  const trModal = document.getElementById('trailerModal');
+  const trFrame = document.getElementById('trFrame');
+  const ytId = (url) => { try { const u = new URL(url); return u.hostname.includes('youtu.be') ? u.pathname.slice(1) : u.searchParams.get('v'); } catch { return null; } };
+  function openTrailer(url, title) {
+    const id = ytId(url);
+    if (!id || !/^[\w-]{6,20}$/.test(id)) { window.open(url, '_blank', 'noopener'); return; }
+    document.getElementById('trTitle').textContent = title || 'Trailer';
+    document.getElementById('trYt').href = url;
+    trFrame.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(title || 'Trailer')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    trModal.classList.add('open');
+  }
+  const closeTrailer = () => { trModal.classList.remove('open'); trFrame.innerHTML = ''; };   // removing the iframe stops the video
+  const trailerOpen = () => trModal.classList.contains('open');
+  // capture phase, so clicking TRAILER never also turns the page underneath
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a.trailer');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    const t = a.closest('.page') && a.closest('.page').querySelector('.mtitle');
+    openTrailer(a.href, t ? t.textContent : '');
+  }, true);
+  trModal.addEventListener('click', (e) => { if (e.target === trModal) closeTrailer(); });
+  document.getElementById('trClose').onclick = closeTrailer;
+
   addEventListener('keydown', (e) => {
+    if (trailerOpen()) { if (e.key === 'Escape') closeTrailer(); return; }
     if (modal.classList.contains('open')) { if (e.key === 'Escape') closeActivity(); return; }
     if (sugModal.classList.contains('open')) { if (e.key === 'Escape') closeSuggest(); return; }
     if (peekOpen()) {

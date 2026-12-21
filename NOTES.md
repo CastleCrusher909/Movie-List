@@ -37,6 +37,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - **Themes are labels only:** Drama, Crime, Thrillers, Comedy & Romance, Action & Adventure, Sci-Fi, War. Claude assigned them; James can change any.
   - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
   - `pick` (james/kate) is stored but not shown. 11 long TMDB summaries were shortened by hand to fit the page.
+  - **Trailer popup:** ▶ TRAILER plays the YouTube trailer (youtube-nocookie embed, autoplay) in a popup over the page, from the book or the Wall/List pop-forward pages. Close with ×, Esc or by clicking outside; closing removes the video so it stops. A "Watch on YouTube" link sits under it in case one won't embed (all 78 checked embeddable on 2026-12-21).
   - The TMDB key is in `.dev.vars` (git-ignored). The TMDB attribution line is on the back cover.
 - **Contents** spans three pages (26 movies each, odd page count so posters stay on left pages). Each page has the "Contents" header ("cont." on pages 2–3), rows spread evenly down the page, and "1 of 3" at the bottom.
 
@@ -59,7 +60,6 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 
 ## Open questions
 - What else goes on the log page (James will decide)
-- How the trailer opens (popup over the book?)
 - Whether the movie list itself should be editable from the site (right now it's `movies.js`)
 
 ## Files
@@ -110,3 +110,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - 2026-12-20: The button now reads "Watched today?" with no checkmark. Its row is pinned at exactly 29.4em, between the ruled lines. The earlier 29.27em came from measuring on screen, where the 3D page depth scales the page by about 0.4%, so always measure with offsetTop, not getBoundingClientRect.
 - 2026-12-20: Suggestions. SUGGEST button (a round + on phones) opens a panel: anyone types a movie title, Add puts it in a shared list (newest first), and duplicates are refused regardless of case. ✕ removes one after a confirm. Adding and removing are logged in Recent activity, with no Undo. Table `suggestions` (schema.sql); API: GET/POST /api/suggestions, DELETE /api/suggestions/:id. James adds the good ones by asking Claude, who reads them with `curl https://family-movie-diary.pages.dev/api/suggestions`.
 - 2026-12-21: Loaded the real 78-movie list from TMDB (posters, year, runtime, audience score, director, cast, summary, trailer). Book follows list order; contents split over three pages; TMDB credit on the back cover. Old placeholder ids (m01–m50) are gone, so the two test entries on the live site no longer show.
+- 2026-12-21: Trailers play in a popup over the page instead of opening YouTube in a new tab.
