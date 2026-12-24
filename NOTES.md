@@ -131,4 +131,4 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - The host's device keeps a token (localStorage `pollOwner:<id>`) to reveal or delete. Tables `polls` and `poll_votes`; columns added later are in `migrations/`.
 - Suggest now searches TMDB too: pick a match (stored with year and poster) or just suggest the typed title. Movies already on our list can't be suggested.
 - 2026-12-21: Movie polls with ranked-choice voting. Same day: rank count set by the host, optional names, one final vote per device, results hidden until revealed, animated results, save as video, movie search in Suggest.
-- 2026-12-24: Added a printable gift card for the gift bag (`card/gift-card.pdf`, source `card/gift-card.html`): one Letter sheet, single-sided, folded twice to 4.25×5.5 in, with a QR code to the live site. Not part of the deployed site.
+- 2026-12-24: Added a printable gift card for the gift bag (`card/gift-card.pdf`, source `card/gift-card.html`): one flat 5×7 in card centered on a Letter sheet, cut along the burgundy edge. The link is the main element, with a small QR code below (James: no folding, link over QR). Not part of the deployed site.
