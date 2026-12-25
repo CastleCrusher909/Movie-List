@@ -1306,6 +1306,8 @@
     if (isSingle) pageH = Math.min(innerHeight * 0.8, (innerWidth * 0.94) / 0.71);
     else pageH = Math.min(innerHeight * 0.76, Math.min(innerWidth * 0.9, 1180) / 1.42);
     const pageW = pageH * 0.71;
+    // is there space beside the open book for the big "Check out the wall!" note?
+    document.body.classList.toggle('hint-room', (innerWidth - 2 * pageW) / 2 >= 165);
     Object.assign(book.style, { width: `${2 * pageW}px`, height: `${pageH}px`, fontSize: `${pageW / 23}px` });
     Object.assign(scene.style, isSingle ? { width: `${pageW}px`, height: `${pageH}px` } : { width: '', height: '' });
     if (!isSingle && cur > 0 && cur < N) view = 'L';

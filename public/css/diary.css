@@ -472,9 +472,9 @@
   .sug-x{background:none;border:0;color:var(--ink-soft);font-size:13px;cursor:pointer;padding:2px 4px;border-radius:4px}
   .sug-x:hover{color:var(--red);background:rgba(176,42,42,.08)}
 
-  /* first-visit "Check out the wall!" note (shown only on the closed cover in the book view) */
+  /* first-visit "Check out the wall!" note (book view, open or closed, and the List) */
   .wall-hint{position:fixed;z-index:21;color:#e7c06e;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
-  body.hint-wall.on-cover:not(.browsing) .wall-hint{opacity:1;visibility:visible;transition:opacity .9s ease}
+  body.hint-wall:not(.browsing) .wall-hint{opacity:1;visibility:visible;transition:opacity .9s ease}
   .wall-hint .txt{font-family:Caveat,cursive;line-height:.95;text-shadow:0 2px 10px rgba(0,0,0,.6)}
   .wall-hint .wh-wide{position:fixed;right:46px;top:calc(50% - 150px);display:flex;flex-direction:column;align-items:flex-end;animation:hintBob 2.4s ease-in-out infinite}
   .wall-hint .wh-wide .txt{font-size:30px;text-align:right;transform:rotate(-6deg)}
@@ -485,11 +485,26 @@
   /* the bar is centred, so WALL › sits a fixed ~72px right of centre: aim the arrow there on any phone width */
   .wall-hint .wh-phone .arr{width:20px;height:30px;margin-right:calc(50vw - 72px - 22px - 12px)}
   @keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
-  /* laptops and up: beside the WALL button. Phones: under the top bar, pointing at the WALL tab.
-     Tablet-size screens have no clear spot (the cover fills the gaps), so the note is skipped there. */
+  /* small bubble under the WALL tab (the last tab in the pill, so it lines up with the right end) */
+  .wh-top{position:absolute;top:calc(100% + 12px);right:0;padding:4px 14px 6px;border:1px solid rgba(217,177,95,.6);border-radius:16px;background:rgba(18,11,9,.95);color:#e7c06e;
+    font:400 22px/1 Caveat,cursive;white-space:nowrap;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s;animation:hintBob 2.4s ease-in-out infinite}
+  .wh-top::before{content:"";position:absolute;top:-6px;right:24px;width:10px;height:10px;background:rgb(18,11,9);border:1px solid rgba(217,177,95,.6);border-width:1px 0 0 1px;transform:rotate(45deg)}
+  body.hint-wall .wh-top{opacity:1;visibility:visible;transition:opacity .9s ease}
+  /* Which one shows. Laptops and up: the big note beside the WALL button, if the book leaves room.
+     Phones: the note above WALL › on the closed cover. Everywhere else, and always on the List: the bubble. */
   @media (max-width:999px){ .wall-hint{display:none} }
-  @media (max-width:640px){ .wall-hint{display:block} .wall-hint .wh-wide{display:none} .wall-hint .wh-phone{display:flex} }
-  @media (prefers-reduced-motion:reduce){ .wall-hint .wh-wide,.wall-hint .wh-phone{animation:none} }
+  @media (min-width:1000px){
+    body:not(.on-cover):not(.hint-room) .wall-hint{display:none}
+    body.on-cover:not(.browsing) .wh-top,body.hint-room:not(.browsing) .wh-top{display:none}
+  }
+  @media (max-width:640px){
+    body.on-cover .wall-hint{display:block} .wall-hint .wh-wide{display:none} .wall-hint .wh-phone{display:flex}
+    body.on-cover:not(.browsing) .wh-top{display:none}
+    .wh-top{right:-14px} .wh-top::before{right:34px}
+    .bhead{transition:padding-top .9s ease}
+    body.hint-wall .bhead{padding-top:98px}   /* keep the bubble off the List's heading */
+  }
+  @media (prefers-reduced-motion:reduce){ .wall-hint .wh-wide,.wall-hint .wh-phone,.wh-top{animation:none} }
 
   /* ---------- movie polls (ranked choice) ---------- */
   .card.poll{width:min(600px,94vw);max-height:min(92vh,900px);max-height:min(92dvh,900px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
