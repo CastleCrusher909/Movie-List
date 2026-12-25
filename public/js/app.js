@@ -1364,7 +1364,7 @@
   const noneEl = document.getElementById('none');
   const wallNone = document.getElementById('wallNone');
   const zoomEl = document.getElementById('zoom');
-  const filters = { status: 'all', theme: 'all', q: '' };      // List and Wall share these
+  const filters = { status: 'all', theme: 'all', q: '', sort: 'title' };   // List and Wall share these
   const tocFilters = { status: 'all', theme: 'all', q: '' };   // the diary's Contents pages
   let currentView = 'book';
   const browsing = () => currentView !== 'book';
@@ -1383,6 +1383,27 @@
     return true;
   }
   const matches = (m) => matchesF(m, filters);
+  // sorting for the List and Wall; the book itself always stays alphabetical.
+  // Runtime and rating are read out of `meta`. Ties stay alphabetical, since `ordered` already is.
+  const minutes = (m) => { const t = /(?:(\d+)h )?(\d+)m/.exec(m.meta || ''); return t ? Number(t[1] || 0) * 60 + Number(t[2]) : null; };
+  const stars = (m) => { const t = /★ ([\d.]+)/.exec(m.meta || ''); return t ? Number(t[1]) : null; };
+  // by last name of the (first) director
+  const dirKey = (m) => { const n = (m.director || '').split(' & ')[0].trim().split(' '); return n[0] ? `${n[n.length - 1]} ${n.slice(0, -1).join(' ')}`.toLowerCase() : null; };
+  const byNum = (val, dir) => (a, b) => { const x = val(a), y = val(b); return x === null || y === null ? (x === null) - (y === null) : (x - y) * dir; };
+  const SORTS = {
+    title: ['Title A–Z', null],
+    short: ['Shortest first', byNum(minutes, 1)],
+    long: ['Longest first', byNum(minutes, -1)],
+    director: ['Director A–Z', (a, b) => { const x = dirKey(a), y = dirKey(b); return x === null || y === null ? (x === null) - (y === null) : x.localeCompare(y, 'en'); }],
+    stars: ['Highest rated', byNum(stars, -1)],
+  };
+  document.querySelectorAll('.sortSel').forEach((sel) => { sel.innerHTML = Object.entries(SORTS).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join(''); });
+  // the movies showing on the List and Wall, in the chosen order
+  function browseItems() {
+    const items = ordered.filter(matches);
+    const cmp = SORTS[filters.sort][1];
+    return cmp ? items.sort(cmp) : items;
+  }
   const tocFiltered = () => tocFilters.status !== 'all' || tocFilters.theme !== 'all' || tocFilters.q !== '';
 
   // Contents: matching movies fill the first page, then the next ones
@@ -1423,7 +1444,7 @@
     const n = colsNow();
     renderedCols = n;
     const buckets = [...Array(n)].map(() => []);
-    const shown = ordered.filter(matches);
+    const shown = browseItems();
     shown.forEach((m, i) => buckets[i % n].push(m));
     wallNone.hidden = shown.length > 0;
     const gap = n >= 8 ? 8 : n >= 6 ? 12 : n >= 4 ? 18 : 22;
@@ -1534,11 +1555,11 @@
     return `<span class="no">${pad(m.no)}</span>
       <div class="thumb" style="background:${artOf(m)}"></div>
       <div class="info"><div class="tt">${esc(m.title)}</div>
-        <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}</div></div>
+        <div class="meta">${esc((themeName[m.theme] || '').toUpperCase())}${m.meta ? ` · ${esc(m.meta)}` : ''}${filters.sort === 'director' && m.director ? `<div class="dir">${esc(m.director)}</div>` : ''}</div></div>
       <button class="chk${w ? ' on' : ''}" data-toggle="${esc(m.id)}" title="${w ? 'Unmark' : 'Mark watched'}" aria-pressed="${w}" aria-label="Watched: ${esc(m.title)}">✓</button>`;
   };
   function renderList() {
-    const items = ordered.filter(matches);
+    const items = browseItems();
     listEl.innerHTML = items.map((m) => `<div class="lrow${isWatched(m) ? ' done' : ''}" data-open="${esc(m.id)}" tabindex="0">${rowInner(m)}</div>`).join('');
     noneEl.hidden = items.length > 0;
     reveal(listEl.querySelectorAll('.lrow'));
@@ -1615,7 +1636,9 @@
     const f = scopes[scope];
     document.querySelectorAll(`.fbar[data-scope="${scope}"]`).forEach((bar) => {
       bar.querySelectorAll('[data-status]').forEach((x) => x.classList.toggle('on', x.dataset.status === f.status));
-      bar.querySelector('select').value = f.theme;
+      bar.querySelector('.themeSel').value = f.theme;
+      const sortSel = bar.querySelector('.sortSel');
+      if (sortSel) sortSel.value = f.sort;
       const inp = bar.querySelector('input');
       if (inp !== document.activeElement && inp.value.trim().toLowerCase() !== f.q) inp.value = f.q;
     });
@@ -1631,8 +1654,10 @@
   document.addEventListener('change', (e) => {
     if (!e.target.matches('.fbar select')) return;
     const scope = e.target.closest('.fbar').dataset.scope;
-    scopes[scope].theme = e.target.value;
+    const sorting = e.target.matches('.sortSel');
+    scopes[scope][sorting ? 'sort' : 'theme'] = e.target.value;
     applyFilters(scope);
+    if (sorting) (currentView === 'wall' ? wallPane : listPane).scrollTop = 0;   // start at the top of the new order
   });
   const qTimers = {};
   document.addEventListener('input', (e) => {
@@ -1676,7 +1701,7 @@
     peekSpread.style.setProperty('--pw', `${pageW}px`);
     peekSpread.style.fontSize = `${pageW / 23}px`;
   }
-  const peekSeq = () => ordered.filter(matches);   // the popup steps through what the List/Wall is showing
+  const peekSeq = () => browseItems();   // the popup steps through what the List/Wall is showing
   const sourceFor = (id) => {
     const el = panes[currentView].querySelector(`[data-open="${CSS.escape(id)}"]`);
     return el ? (el.querySelector('.thumb') || el) : null;

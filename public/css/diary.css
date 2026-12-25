@@ -395,6 +395,19 @@
   .selwrap select{appearance:none;-webkit-appearance:none;height:32px;border-radius:40px;border:1px solid rgba(217,177,95,.28);background:rgba(255,255,255,.04);color:#f1e4c8;padding:0 30px 0 14px;font:400 13px Inter;cursor:pointer;outline:0}
   .selwrap select:focus{border-color:var(--gold)}
   .selwrap select option{background:#1d120d;color:#f1e4c8}
+  /* a pill that says what its menu does: "Filter  All themes", "Sort  Title A–Z" */
+  .selwrap.lab span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font:500 12px Inter;color:var(--gold);pointer-events:none}
+  .selwrap.lab select{padding-left:54px;text-overflow:ellipsis}
+  .selwrap.lab .sortSel{padding-left:47px}
+  /* phones: All/To watch/Watched, then the two menus side by side, then search */
+  @media (max-width:640px){
+    .controls .seg{flex:1 1 100%}
+    .controls .seg button{flex:1}
+    .selwrap.lab{flex:1 1 0;min-width:0}
+    .selwrap.lab select{width:100%}
+    .controls input{flex:1 1 100%}
+  }
+  .lrow .meta .dir{margin-top:3px;letter-spacing:.04em;color:rgba(231,192,110,.85)}
   .wall[hidden],.list[hidden]{display:none}
   /* keep content clear of the edge buttons */
   @media (min-width:641px){

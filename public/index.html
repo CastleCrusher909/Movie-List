@@ -57,7 +57,8 @@
       <div class="progress"><div class="pbar"><span id="pBar"></span></div><div class="ptext" id="pText"></div></div>
       <div class="controls fbar" data-scope="browse">
         <div class="seg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
-        <div class="selwrap"><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
+        <label class="selwrap lab"><span>Filter</span><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></label>
+      <label class="selwrap lab"><span>Sort</span><select class="sortSel" aria-label="Sort by"></select></label>
         <input type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
       </div>
     </header>
@@ -85,7 +86,8 @@
   <section class="pane wall-pane" id="wallPane" aria-label="The poster wall">
     <div class="controls fbar wall-bar" data-scope="browse">
       <div class="seg"><button data-status="all" class="on">All</button><button data-status="todo">To watch</button><button data-status="done">Watched</button></div>
-      <div class="selwrap"><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></div>
+      <label class="selwrap lab"><span>Filter</span><select class="themeSel" aria-label="Filter by theme"><option value="all">All themes</option></select></label>
+      <label class="selwrap lab"><span>Sort</span><select class="sortSel" aria-label="Sort by"></select></label>
       <input type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
     </div>
     <div id="wall" class="wall"></div>
