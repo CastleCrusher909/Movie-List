@@ -335,13 +335,30 @@
   const sugResults = document.getElementById('sugResults');
   let suggestions = null;
   let sugHits = [];
+  // Two tabs: ideas still waiting, and the ones that made it onto our list. A suggestion moves over
+  // by itself once its movie is in movies.js (matched by TMDB id, or by title if it was just typed).
+  const sugTabs = document.getElementById('sugTabs');
+  let sugTab = 'new';
+  const listByTitle = Object.fromEntries(ordered.map((m) => [m.title.toLowerCase(), m]));
+  const madeIt = (s) => Boolean(s.tmdb ? listByTmdb[s.tmdb] : listByTitle[s.title.toLowerCase()]);
   function renderSuggestions() {
+    const all = suggestions || [];
+    const added = all.filter(madeIt);
+    const waiting = all.filter((s) => !madeIt(s));
+    const count = (l) => (suggestions ? ` (${l.length})` : '');
+    sugTabs.innerHTML = [['new', `Suggested${count(waiting)}`], ['added', `Now on our list${count(added)}`]]
+      .map(([k, t]) => `<button type="button" data-sugtab="${k}" class="${sugTab === k ? 'on' : ''}" aria-pressed="${sugTab === k}">${t}</button>`).join('');
     if (!suggestions) { sugList.innerHTML = '<li class="empty-act">Loading…</li>'; return; }
-    if (!suggestions.length) { sugList.innerHTML = '<li class="empty-act">No suggestions yet. Be the first!</li>'; return; }
-    sugList.innerHTML = suggestions.map((s) => `<li>
+    const isAdded = sugTab === 'added';
+    const rows = isAdded ? added : waiting;
+    if (!rows.length) {
+      sugList.innerHTML = `<li class="empty-act">${isAdded ? 'None yet. Suggestions show up here once they’re added.' : all.length ? 'No new suggestions. Got another idea?' : 'No suggestions yet. Be the first!'}</li>`;
+      return;
+    }
+    sugList.innerHTML = rows.map((s) => `<li>
         <div class="sug-row">${thumb({ title: s.title, poster: posterUrl(s.poster, 'w92') })}<span class="sug-t">${esc(s.title)}${s.year ? ` <em>${esc(s.year)}</em>` : ''}</span>
-          <span class="sug-when">${esc(ago(s.at))}</span>
-          <button class="sug-x" data-remove="${s.id}" aria-label="Remove ${esc(s.title)}" title="Remove">✕</button></div>
+          ${isAdded ? '<span class="sug-in">✓ Added</span>' : `<span class="sug-when">${esc(ago(s.at))}</span>
+          <button class="sug-x" data-remove="${s.id}" aria-label="Remove ${esc(s.title)}" title="Remove">✕</button>`}</div>
       </li>`).join('');
   }
   async function loadSuggestions() {
@@ -365,7 +382,7 @@
     }).join('') + `<li><button type="button" class="p-res typed" data-sug="typed"><span class="p-thumb">“</span><span class="p-rt">Just suggest “${esc(typed)}”</span><span class="p-plus">+</span></button></li>`;
   });
   const openSuggest = () => {
-    say(''); sugInput.value = ''; sugSearch('');
+    say(''); sugInput.value = ''; sugSearch(''); sugTab = 'new';
     sugModal.classList.add('open'); renderSuggestions(); loadSuggestions(); setTimeout(() => sugInput.focus(), 50);
   };
   const closeSuggest = () => sugModal.classList.remove('open');
@@ -380,6 +397,7 @@
     sugInput.value = ''; sugSearch('');
     say(`Added “${title}”. Thanks!`);
     suggestions = [r.data.suggestion, ...(suggestions || [])];
+    sugTab = 'new';
     renderSuggestions();
     activityStale = true;
   }
@@ -392,6 +410,8 @@
   });
   sugModal.addEventListener('click', async (e) => {
     if (e.target === sugModal) { closeSuggest(); return; }
+    const tab = e.target.closest('[data-sugtab]');
+    if (tab) { sugTab = tab.dataset.sugtab; renderSuggestions(); sugTabs.querySelector('.on').focus(); return; }
     const pick = e.target.closest('[data-sug]');
     if (pick) {
       const h = pick.dataset.sug === 'typed' ? { title: sugInput.value } : sugHits[Number(pick.dataset.sug)];
