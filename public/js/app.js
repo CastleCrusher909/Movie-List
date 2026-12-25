@@ -480,7 +480,8 @@
         <button type="button" data-tab="list" class="${draft.tab === 'list' ? 'on' : ''}">From our list</button>
         <button type="button" data-tab="other" class="${draft.tab === 'other' ? 'on' : ''}">Any other movie</button>
       </div>
-      <input class="p-in p-find" id="pFind" autocomplete="off" value="${esc(draft.q)}" placeholder="${draft.tab === 'list' ? 'Search our 78 movies' : 'Search for any movie'}" aria-label="Search movies">
+      <input class="p-in p-find" id="pFind" autocomplete="off" value="${esc(draft.q)}" placeholder="${draft.tab === 'list' ? `Search our ${movies.length} movies` : 'Search for any movie'}" aria-label="Search movies">
+      ${draft.tab === 'list' ? '<button type="button" class="p-random" data-act="random">+ Add a random movie from our list</button>' : ''}
       <ul class="p-results"></ul>
       <div class="p-msg" role="status"></div>
       <div class="actions"><button type="button" data-act="list">Back</button><button type="button" class="primary" data-act="create">Create poll</button></div>`);
@@ -501,6 +502,7 @@
         <span class="p-step"><button type="button" data-rankstep="-1" ${draft.rank <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button><b>${draft.rank}</b><button type="button" data-rankstep="1" ${draft.rank >= n ? 'disabled' : ''} aria-label="More">+</button></span>
         <span>of ${n}</span></div>` : ''}`;
   }
+  const MAX_OPTIONS = 20;
   let shown = [];  // options offered in the results list right now
   function resultRow(o, idx) {
     const info = optInfo(o);
@@ -526,6 +528,19 @@
     shown.push(typed);
     ul.innerHTML = shown.slice(0, -1).map(resultRow).join('')
       + `<li><button type="button" class="p-res typed ${inDraft(typed) ? 'added' : ''}" data-pick="${shown.length - 1}"><span class="p-thumb">“</span><span class="p-rt">Just add “${esc(typed.title)}”</span><span class="p-plus">${inDraft(typed) ? '✓' : '+'}</span></button></li>`;
+  }
+  // a surprise from our list: something we haven't watched and that isn't in the poll yet
+  // (watched movies only come up once every unwatched one is in)
+  function addRandom() {
+    if (draft.options.length >= MAX_OPTIONS) { pmsg(`A poll can have up to ${MAX_OPTIONS} movies.`); return; }
+    const free = ordered.filter((m) => !inDraft({ movieId: m.id }));
+    const unseen = free.filter((m) => !isWatched(m));
+    const from = unseen.length ? unseen : free;
+    const m = from[Math.floor(Math.random() * from.length)];
+    if (!m) { pmsg('Every movie on our list is already in.'); return; }
+    draft.options.push({ movieId: m.id, title: m.title });
+    renderPicked(); renderResults();
+    pmsg(`Added “${m.title}”.`, false);
   }
   const pollSearch = liveSearch((q, hits) => { if (draft && draft.tab === 'other' && q === draft.q) { otherHits = hits; renderResults(); } });
   async function createPoll(btn) {
@@ -1094,7 +1109,7 @@
       const o = shown[Number(b.dataset.pick)];
       if (!o) return;
       if (inDraft(o)) draft.options = draft.options.filter((x) => keyOf(x) !== keyOf(o));
-      else if (draft.options.length >= 20) { pmsg('A poll can have up to 20 movies.'); return; }
+      else if (draft.options.length >= MAX_OPTIONS) { pmsg(`A poll can have up to ${MAX_OPTIONS} movies.`); return; }
       else draft.options.push(o);
       pmsg('');
       renderPicked(); renderResults();
@@ -1117,6 +1132,7 @@
       case 'list': showPollList(); break;
       case 'new': draft = null; otherHits = null; showCreate(); pollCard.querySelector('#pTitle').focus(); break;
       case 'create': createPoll(b); break;
+      case 'random': addRandom(); break;
       case 'copy': {
         const input = pollCard.querySelector('.p-link input');
         try { await navigator.clipboard.writeText(input.value); pmsg('Link copied. Paste it into a text!', false); }

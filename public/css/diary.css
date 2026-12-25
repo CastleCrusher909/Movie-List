@@ -541,6 +541,8 @@
   .p-tabs{display:flex;gap:4px;border-bottom:1px solid rgba(43,29,22,.2);margin-bottom:10px}
   .p-tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 10px;font:500 13px Inter;color:var(--ink-soft);cursor:pointer}
   .p-tabs button.on{color:var(--burg);border-bottom-color:var(--burg)}
+  .p-random{flex:0 0 auto;width:100%;height:38px;margin-top:8px;border:1px dashed rgba(106,20,32,.5);border-radius:8px;background:none;color:var(--burg);font:500 13px Inter,sans-serif;cursor:pointer}
+  .p-random:hover{background:rgba(106,20,32,.06)}
   .p-results{list-style:none;margin-top:8px;height:min(36vh,330px);overflow-y:auto;border-top:1px solid rgba(43,29,22,.12)}
   .p-res{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px dotted rgba(43,29,22,.22);padding:6px 4px;text-align:left;cursor:pointer;color:var(--ink)}
   .p-res:hover{background:rgba(106,20,32,.05)}

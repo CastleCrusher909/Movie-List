@@ -32,7 +32,7 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
   - Notes are shown as plain text, so they can't inject HTML.
 - **Right page:** the date is handwritten on the "Date watched" line; click it to pick a date. Below it are notes on the ruled lines (autosaves), a "✓ Watched today" / "Unmark" button, and the WATCHED stamp.
 - **Phone layout:** on screens narrower than 760px, or tall and narrow, the book shows one page at a time. Tap the right half to go forward and the left half to go back, or swipe.
-- **Movie data** is in `public/js/movies.js`: 78 real films (James's 44, then Kate's 34), pulled from TMDB on 2026-12-21 and baked into the file (the site makes no TMDB calls). Ids are title slugs (e.g. `pulp-fiction`) and must not change once logging starts.
+- **Movie data** is in `public/js/movies.js`: 94 real films (James's 44, Kate's 34, then 16 family suggestions added 2026-12-25), pulled from TMDB and baked into the file (the site makes no TMDB calls). Ids are title slugs (e.g. `pulp-fiction`) and must not change once logging starts.
   - **Order:** the book, List and Wall are alphabetical by title, ignoring a leading The/A/An (James's sister's idea, 2026-12-21). Numbers like 12 Angry Men and 1917 come first. Order in `movies.js` doesn't matter.
   - **Themes are labels only:** Drama, Crime, Thrillers, Comedy & Romance, Action & Adventure, Sci-Fi, War. Claude assigned them; James can change any.
   - **Meta line** = year · runtime · TMDB audience score (e.g. "★ 7.8/10"). No PG/R age rating: James decided it isn't relevant.
@@ -132,3 +132,5 @@ James picks the movies (with some of his sister's suggestions). Deadline: Dec 25
 - Suggest now searches TMDB too: pick a match (stored with year and poster) or just suggest the typed title. Movies already on our list can't be suggested.
 - 2026-12-21: Movie polls with ranked-choice voting. Same day: rank count set by the host, optional names, one final vote per device, results hidden until revealed, animated results, save as video, movie search in Suggest.
 - 2026-12-24: Added a printable gift card for the gift bag (`card/gift-card.pdf`, source `card/gift-card.html`): one flat 5×7 in card centered on a Letter sheet, cut along the burgundy edge. The link is the main element, with a small QR code below (James: no folding, link over QR). Not part of the deployed site.
+- 2026-12-25: Added all 16 family suggestions (94 movies). Contents now runs over 5 pages of 19 (it needs an odd number of pages). They are still in the Suggest panel. The printed gift card still says 78.
+- 2026-12-25: Polls: "+ Add a random movie from our list" button when making a poll. Picks an unwatched movie that isn't in the poll yet; watched ones only once the unwatched run out. Removed the test poll from the live database.
