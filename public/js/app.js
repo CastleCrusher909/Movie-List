@@ -1716,7 +1716,7 @@
   // first visit opens on the book; after that each device comes back to the view it used last
   setView(location.hash.slice(1) || localStorage.getItem('view') || 'book', { push: !location.hash, animate: false });
   // fade the note in after the cover has had a moment on its own
-  if (!wallSeen()) setTimeout(() => { if (!wallSeen()) document.body.classList.add('hint-wall'); }, 3000);
+  if (!wallSeen()) setTimeout(() => { if (!wallSeen()) document.body.classList.add('hint-wall'); }, 8000);
   addEventListener('hashchange', () => setView(location.hash.slice(1) || 'book', { push: false }));
 
   /* ---------- load saved data ---------- */
